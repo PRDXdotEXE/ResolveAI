@@ -1,0 +1,26 @@
+// ResolveAI Prisma schema (Prisma ORM 7).
+// Prisma 7 enables PostgreSQL extensions with the postgresqlExtensions preview
+// feature. `vector` is the pgvector extension used later for embeddings.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+// ---------------------------------------------------------------------------
+// Starter models — ready for Pratik's first migration.
+//
+// TODO(pratik): replace this comment block with your first real models, for
+// example Conversation, Message, and AiDraft. After editing, run:
+//
+//   pnpm --filter @resolveai/api exec prisma migrate dev --name init
+//
+// Keep pgvector enabled above. When you add embedding columns, Prisma 7 stores
+// them as Unsupported("vector") and you query them with raw SQL.
+// ---------------------------------------------------------------------------
