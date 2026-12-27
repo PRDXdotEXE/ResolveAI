@@ -13,14 +13,113 @@ datasource db {
   extensions = [vector]
 }
 
-// ---------------------------------------------------------------------------
-// Starter models — ready for Pratik's first migration.
-//
-// TODO(pratik): replace this comment block with your first real models, for
-// example Conversation, Message, and AiDraft. After editing, run:
-//
-//   pnpm --filter @resolveai/api exec prisma migrate dev --name init
-//
-// Keep pgvector enabled above. When you add embedding columns, Prisma 7 stores
-// them as Unsupported("vector") and you query them with raw SQL.
-// ---------------------------------------------------------------------------
+enum Role {
+  CUSTOMER
+  AGENT
+  ADMIN
+}
+
+enum ConversationStatus {
+  OPEN
+  RESOLVED
+}
+
+enum AiDraftStatus {
+  PENDING
+  APPROVED
+  EDITED
+  REJECTED
+  STALE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customerConversations Conversation[] @relation("CustomerConversations")
+  assignedConversations Conversation[] @relation("AssignedAgentConversations")
+  messages              Message[]
+  reviewedDrafts        AiDraft[]      @relation("DraftReviewer")
+}
+
+model Conversation {
+  id              String             @id @default(cuid())
+  customerId      String
+  customer        User               @relation("CustomerConversations", fields: [customerId], references: [id])
+  assignedAgentId String?
+  assignedAgent   User?              @relation("AssignedAgentConversations", fields: [assignedAgentId], references: [id])
+  subject         String
+  status          ConversationStatus @default(OPEN)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  messages        Message[]
+  drafts          AiDraft[]
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Message {
+  id              String       @id @default(cuid())
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId        String
+  sender          User         @relation(fields: [senderId], references: [id])
+  body            String
+  clientMessageId String
+  readAt          DateTime?
+  createdAt       DateTime     @default(now())
+  triggeredDrafts AiDraft[]
+
+  @@unique([conversationId, clientMessageId])
+  @@index([conversationId, createdAt])
+}
+
+model AiDraft {
+  id               String        @id @default(cuid())
+  conversationId   String
+  conversation     Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  triggerMessageId String
+  triggerMessage   Message       @relation(fields: [triggerMessageId], references: [id], onDelete: Cascade)
+  draftText        String
+  citations        Json
+  grounded         Boolean
+  refusalReason    String?
+  status           AiDraftStatus @default(PENDING)
+  finalText        String?
+  latencyMs        Int?
+  tokenCost        Float?
+  reviewedById     String?
+  reviewedBy       User?         @relation("DraftReviewer", fields: [reviewedById], references: [id])
+  reviewedAt       DateTime?
+  createdAt        DateTime      @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model KbDocument {
+  id        String    @id @default(cuid())
+  title     String
+  source    String?
+  content   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  chunks    KbChunk[]
+}
+
+model KbChunk {
+  id         String                       @id @default(cuid())
+  documentId String
+  document   KbDocument                   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  content    String
+  chunkIndex Int
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                     @default(now())
+
+  @@index([documentId, chunkIndex])
+}

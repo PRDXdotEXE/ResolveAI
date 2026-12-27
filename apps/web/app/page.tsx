@@ -3,7 +3,7 @@ import type { HealthResponse } from '@resolveai/shared';
 
 const starterHealth: HealthResponse = {
   status: 'ok',
-  db: 'not_checked',
+  db: 'up',
   pgvector: false,
 };
 

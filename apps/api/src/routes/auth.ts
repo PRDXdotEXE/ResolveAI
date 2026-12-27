@@ -1,0 +1,92 @@
+import { Router, type Router as ExpressRouter } from 'express';
+import {
+  AuthResponseSchema,
+  LoginRequestSchema,
+  MeResponseSchema,
+  RegisterRequestSchema,
+} from '@resolveai/shared';
+import type { PrismaClient } from '../generated/prisma/client.js';
+import { hashPassword, signAuthToken, verifyPassword } from '../lib/auth.js';
+import { AppError } from '../lib/errors.js';
+import { serializeUser } from '../lib/serialize.js';
+import { parseWithSchema } from '../lib/validate.js';
+import { createRequireAuth } from '../middleware/requireAuth.js';
+
+export function createAuthRouter(db: PrismaClient): ExpressRouter {
+  const authRouter: ExpressRouter = Router();
+  const requireAuth = createRequireAuth(db);
+
+  authRouter.post('/register', async (req, res, next) => {
+    try {
+      const input = parseWithSchema(RegisterRequestSchema, req.body);
+      const email = input.email.toLowerCase();
+      const existing = await db.user.findUnique({ where: { email } });
+      if (existing) {
+        throw new AppError(409, 'CONFLICT', 'An account with that email already exists');
+      }
+
+      const user = await db.user.create({
+        data: {
+          email,
+          name: input.name,
+          passwordHash: await hashPassword(input.password),
+          role: 'CUSTOMER',
+        },
+      });
+
+      const body = AuthResponseSchema.parse({
+        token: signAuthToken({
+          sub: user.id,
+          email: user.email,
+          role: user.role,
+        }),
+        user: serializeUser(user),
+      });
+      res.status(201).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  authRouter.post('/login', async (req, res, next) => {
+    try {
+      const input = parseWithSchema(LoginRequestSchema, req.body);
+      const user = await db.user.findUnique({
+        where: { email: input.email.toLowerCase() },
+      });
+
+      if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Invalid email or password');
+      }
+
+      const body = AuthResponseSchema.parse({
+        token: signAuthToken({
+          sub: user.id,
+          email: user.email,
+          role: user.role,
+        }),
+        user: serializeUser(user),
+      });
+      res.status(200).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  authRouter.get('/me', requireAuth, (req, res, next) => {
+    try {
+      if (!req.user) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication required');
+      }
+
+      const body = MeResponseSchema.parse({
+        user: serializeUser(req.user),
+      });
+      res.status(200).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return authRouter;
+}
