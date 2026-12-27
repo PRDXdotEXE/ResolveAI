@@ -73,9 +73,9 @@ describe('conversations API', () => {
       ConversationListResponseSchema.parse(customerList.body).conversations,
     ).toHaveLength(1);
     expect(agentList.status).toBe(200);
-    expect(ConversationListResponseSchema.parse(agentList.body).conversations).toHaveLength(
-      2,
-    );
+    expect(
+      ConversationListResponseSchema.parse(agentList.body).conversations,
+    ).toHaveLength(2);
   });
 
   it('filters conversations by status and paginates with a cursor', async () => {
@@ -145,6 +145,37 @@ describe('conversations API', () => {
 
     const secondBody = ConversationDetailResponseSchema.parse(secondPage.body);
     expect(secondBody.messages[0]?.clientMessageId).toBe('c-2');
+  });
+
+  it('returns messages created after the after query message id', async () => {
+    const customer = await registerCustomer(app, 'casey@example.com');
+    const created = await createConversation(app, customer.token, 'Need help', {
+      body: 'First message',
+      clientMessageId: 'after-1',
+    });
+
+    await request(app)
+      .post(`/api/conversations/${created.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Second message', clientMessageId: 'after-2' });
+    await request(app)
+      .post(`/api/conversations/${created.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Third message', clientMessageId: 'after-3' });
+
+    const firstId = db.__messages[0]?.id;
+    const response = await request(app)
+      .get(`/api/conversations/${created.id}`)
+      .query({ after: firstId })
+      .set('Authorization', `Bearer ${customer.token}`);
+
+    expect(response.status).toBe(200);
+    const body = ConversationDetailResponseSchema.parse(response.body);
+    expect(body.messages.map((message) => message.clientMessageId)).toEqual([
+      'after-2',
+      'after-3',
+    ]);
+    expect(body.nextCursor).toBeNull();
   });
 
   it('returns 403 when a customer opens another customer’s conversation', async () => {

@@ -42,3 +42,14 @@ Passwords are hashed with bcryptjs. Successful register and login return a JWT s
 
 **Trade-offs**
 JWTs keep the API stateless and easy to test, but logout and role changes stay valid until the token expires unless the server reloads the user on each request, which `requireAuth` does for identity while still trusting the signed role until expiry only as a hint. Server-side RBAC is the source of truth; hiding buttons in the UI is not enough. The idempotency key is simple and works over plain HTTP retries, but clients must generate a stable `clientMessageId` per send attempt. A later Socket.IO path should reuse the same uniqueness rule so REST retries and live sends cannot diverge.
+
+### Entry #3 — JWT WebSocket handshake auth, room RBAC, and lastSeenMessageId recovery
+
+**Problem**
+Live inbox traffic cannot wait for the next REST poll, and a dropped browser tab must not leak another customer's thread or lose messages that arrived while the socket was down. Socket.IO connections also sit outside Express middleware, so the same JWT and role checks have to run at handshake and again on every event.
+
+**Decision**
+Every Socket.IO handshake authenticates with the existing JWT verifier, reading `socket.handshake.auth.token` or an `Authorization: Bearer` header, then reloads the user from the database. Missing or invalid tokens never reach the connection handler. Each conversation uses a `conv:<conversationId>` room. `AGENT` and `ADMIN` sockets also join an `agents` room so the inbox can learn about new customer messages without opening every thread. `conversation:join`, `message:send`, `typing:*`, `messages:read`, and `conversation:sync` all re-check access: a `CUSTOMER` may only touch conversations they own, while agents and admins may access any conversation. REST `POST /api/conversations/:id/messages` and socket `message:send` share the same Zod body schema and `(conversationId, clientMessageId)` uniqueness, then emit `message:new`. After a reconnect, the client sends `conversation:sync` with `lastSeenMessageId`, or calls `GET /api/conversations/:id?after=`, and receives every later message in chronological order.
+
+**Trade-offs**
+Handshake auth keeps unauthenticated sockets off the server, but a stolen token still works until expiry, same as REST. Room membership is a delivery optimization; authorization still happens on the event, so a client that guesses a room name cannot read or write without passing RBAC. `lastSeenMessageId` recovery is simple and duplicate-safe when the client merges by message id, but it loads the conversation timeline to find the watermark. That is acceptable at inbox scale; a `(conversationId, createdAt, id)` cursor query would be the next step if threads grow large.

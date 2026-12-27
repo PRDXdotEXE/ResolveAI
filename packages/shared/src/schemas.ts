@@ -117,6 +117,11 @@ export const ConversationListResponseSchema = z.object({
 });
 export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
 
+export const ConversationDetailQuerySchema = PaginationQuerySchema.extend({
+  after: z.string().trim().min(1).optional(),
+});
+export type ConversationDetailQuery = z.infer<typeof ConversationDetailQuerySchema>;
+
 export const ConversationDetailResponseSchema = z.object({
   conversation: ConversationSchema,
   messages: z.array(MessageSchema),

@@ -2,7 +2,7 @@
 
 Real-time customer support inbox with human-approved AI replies and an evaluation tab.
 
-This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API.
+This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery.
 
 Prisma ORM 7 is pinned so the project keeps `apps/api/prisma/schema.prisma`. pgvector is enabled there with `previewFeatures = ["postgresqlExtensions"]` and `extensions = [vector]`.
 
@@ -76,11 +76,13 @@ Stop the database with `pnpm db:down`.
 - `GET /api/auth/me` — current authenticated user
 - `POST /api/conversations` — customer creates a conversation
 - `GET /api/conversations` — cursor-paginated conversation list
-- `GET /api/conversations/:id` — conversation details and messages
+- `GET /api/conversations/:id` — conversation details and messages (`after` returns messages created after that message id)
 - `POST /api/conversations/:id/messages` — send a message, idempotent on `clientMessageId`
 - `PATCH /api/conversations/:id/status` — agent/admin status updates
 
 Send `Authorization: Bearer <token>` on authenticated routes.
+
+Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. The web helper lives in `apps/web/lib/socket.ts`.
 
 ## Environment variables
 

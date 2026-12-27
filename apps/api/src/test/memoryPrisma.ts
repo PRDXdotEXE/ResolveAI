@@ -121,7 +121,9 @@ export function createMemoryPrisma(): MemoryPrisma {
             };
           };
         };
-        include?: { messages?: { orderBy?: { createdAt: 'asc' | 'desc' }; take?: number } };
+        include?: {
+          messages?: { orderBy?: { createdAt: 'asc' | 'desc' }; take?: number };
+        };
       }): Promise<ConversationRecord & { messages: MessageRecord[] }> => {
         const timestamp = now();
         const conversation: ConversationRecord = {
@@ -147,10 +149,10 @@ export function createMemoryPrisma(): MemoryPrisma {
         }
 
         const included = include?.messages
-          ? sortMessages(createdMessages, include.messages.orderBy?.createdAt ?? 'asc').slice(
-              0,
-              include.messages.take ?? createdMessages.length,
-            )
+          ? sortMessages(
+              createdMessages,
+              include.messages.orderBy?.createdAt ?? 'asc',
+            ).slice(0, include.messages.take ?? createdMessages.length)
           : createdMessages;
 
         return { ...conversation, messages: included };
@@ -187,7 +189,9 @@ export function createMemoryPrisma(): MemoryPrisma {
       }: {
         where: { id: string };
       }): Promise<ConversationRecord | null> => {
-        return conversations.find((conversation) => conversation.id === where.id) ?? null;
+        return (
+          conversations.find((conversation) => conversation.id === where.id) ?? null
+        );
       },
       update: async ({
         where,
@@ -248,7 +252,10 @@ export function createMemoryPrisma(): MemoryPrisma {
         skip?: number;
       }): Promise<MessageRecord[]> => {
         let rows = messages.filter((message) => {
-          if (where?.conversationId && message.conversationId !== where.conversationId) {
+          if (
+            where?.conversationId &&
+            message.conversationId !== where.conversationId
+          ) {
             return false;
           }
           return true;
@@ -268,6 +275,53 @@ export function createMemoryPrisma(): MemoryPrisma {
         };
       }): Promise<MessageRecord> => {
         return createMessageRecord(data);
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where?: {
+          id?: { in?: string[] };
+          conversationId?: string;
+          senderId?: string | { not?: string };
+          readAt?: Date | null;
+        };
+        data: { readAt?: Date | null };
+      }): Promise<{ count: number }> => {
+        let count = 0;
+        for (const message of messages) {
+          if (where?.id?.in && !where.id.in.includes(message.id)) {
+            continue;
+          }
+          if (
+            where?.conversationId &&
+            message.conversationId !== where.conversationId
+          ) {
+            continue;
+          }
+          if (
+            typeof where?.senderId === 'string' &&
+            message.senderId !== where.senderId
+          ) {
+            continue;
+          }
+          if (
+            where?.senderId &&
+            typeof where.senderId === 'object' &&
+            where.senderId.not &&
+            message.senderId === where.senderId.not
+          ) {
+            continue;
+          }
+          if (where?.readAt === null && message.readAt !== null) {
+            continue;
+          }
+          if (data.readAt !== undefined) {
+            message.readAt = data.readAt;
+          }
+          count += 1;
+        }
+        return { count };
       },
     },
   };
@@ -361,7 +415,9 @@ function applyCursor<T extends { id: string }>(
 }
 
 function uniqueError(target: string): UniqueConstraintError {
-  const error = new Error(`Unique constraint failed on ${target}`) as UniqueConstraintError;
+  const error = new Error(
+    `Unique constraint failed on ${target}`,
+  ) as UniqueConstraintError;
   error.code = 'P2002';
   return error;
 }
