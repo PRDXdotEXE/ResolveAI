@@ -75,3 +75,14 @@ Knowledge-base uploads are validated with shared Zod schemas, split by a determi
 
 **Trade-offs**
 Character chunking with sentence/paragraph preference is easy to unit-test and does not need a tokenizer, but it is coarser than token-aware splitters. A single Postgres instance keeps inbox rows and vectors together, while retrieval quality still depends on the embedding model and the 0.35 floor. Refusing when retrieval is weak avoids hallucinated policy, at the cost of more drafts that a human must write from scratch. In-memory rate limits protect the draft and upload endpoints in one process; a multi-instance deploy would need a shared limiter.
+
+### Entry #5 — Typed web client, persisted JWT auth, and a live HITL inbox
+
+**Problem**
+The API, Socket.IO rooms, and draft lifecycle were already in place, but the Next.js app was still a set of placeholders. Customers and agents needed a clickable loop that could sign in, chat in real time, recover missed messages, and review grounded drafts without inventing a second contract.
+
+**Decision**
+`apps/web/lib/api.ts` is the only REST boundary. It reads `NEXT_PUBLIC_API_URL` (default `http://localhost:4000`), sends `Authorization: Bearer` when a session exists, and parses every success and error body with the shared Zod contracts. `AuthProvider` stores the JWT in `localStorage`, revalidates it with `GET /api/auth/me` on mount, and exposes login, register, and logout. Customer Chat (`/chat`) and the Agent Inbox (`/inbox`) reuse `apps/web/lib/socket.ts` for `conversation:join`, `message:send` with a `crypto.randomUUID()` idempotency key, typing, read receipts, and `conversation:sync` after reconnect. The inbox listens on the agents room for `message:new`, `draft:ready`, and `draft:stale`, then keeps Approve / Edit & Send / Reject disabled unless the latest draft is `PENDING`. Knowledge-base list, create, and delete live in the same inspector so a newly added policy can be cited on the next draft. Demo Customer and Demo Agent buttons use the seeded `prisma/seed.ts` accounts so both sides of the loop can be opened immediately.
+
+**Trade-offs**
+A browser-stored JWT is simple and matches the existing stateless API, but XSS would expose the token until expiry. Loading a full thread by walking keyset pages is easy to reason about at inbox scale and avoids a new “latest message” endpoint, while a dedicated preview field would be cheaper if queues grow. The UI hides agent-only actions from customers, but the API remains the authorization source of truth.

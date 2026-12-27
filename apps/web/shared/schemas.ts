@@ -1,0 +1,327 @@
+import { z } from 'zod';
+
+const NUL_BYTE = '\u0000';
+const MAX_PASSWORD_BYTES = 72;
+
+function utf8ByteLength(value: string): number {
+  const Encoder = (
+    globalThis as typeof globalThis & {
+      TextEncoder: new () => { encode(input: string): { length: number } };
+    }
+  ).TextEncoder;
+  return new Encoder().encode(value).length;
+}
+
+function hasNoNulBytes(value: string): boolean {
+  return !value.includes(NUL_BYTE);
+}
+
+function userFacingString() {
+  return z.string().refine(hasNoNulBytes, {
+    message: 'Must not contain null bytes',
+  });
+}
+
+function passwordString(minLength: number) {
+  return userFacingString()
+    .min(minLength)
+    .refine((value) => utf8ByteLength(value) <= MAX_PASSWORD_BYTES, {
+      message: `Password must be at most ${MAX_PASSWORD_BYTES} UTF-8 bytes`,
+    });
+}
+
+/** Health payload returned by GET /health. */
+export const HealthOkResponseSchema = z.object({
+  status: z.literal('ok'),
+  db: z.literal('up'),
+  pgvector: z.boolean(),
+});
+
+export const HealthErrorResponseSchema = z.object({
+  status: z.literal('error'),
+  db: z.literal('down'),
+  pgvector: z.literal(false),
+});
+
+export const HealthResponseSchema = z.union([
+  HealthOkResponseSchema,
+  HealthErrorResponseSchema,
+]);
+
+export type HealthOkResponse = z.infer<typeof HealthOkResponseSchema>;
+export type HealthErrorResponse = z.infer<typeof HealthErrorResponseSchema>;
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const UserRoleSchema = z.enum(['CUSTOMER', 'AGENT', 'ADMIN']);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const PublicUserSchema = z.object({
+  id: z.string(),
+  email: z.string().email(),
+  name: z.string(),
+  role: UserRoleSchema,
+  createdAt: z.string(),
+});
+export type PublicUser = z.infer<typeof PublicUserSchema>;
+
+export const RegisterRequestSchema = z.object({
+  email: userFacingString().email(),
+  password: passwordString(8),
+  name: userFacingString().trim().min(1).max(100),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: userFacingString().email(),
+  password: passwordString(1),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const DemoLoginRequestSchema = z.object({
+  role: z.enum(['CUSTOMER', 'AGENT']),
+});
+export type DemoLoginRequest = z.infer<typeof DemoLoginRequestSchema>;
+
+export const AuthResponseSchema = z.object({
+  token: z.string(),
+  user: PublicUserSchema,
+});
+export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export const MeResponseSchema = z.object({
+  user: PublicUserSchema,
+});
+export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+export const PaginationQuerySchema = z.object({
+  cursor: userFacingString().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
+
+export const PaginationMetaSchema = z.object({
+  nextCursor: z.string().nullable(),
+});
+export type PaginationMeta = z.infer<typeof PaginationMetaSchema>;
+
+export const ConversationStatusSchema = z.enum(['OPEN', 'RESOLVED']);
+export type ConversationStatus = z.infer<typeof ConversationStatusSchema>;
+
+export const ConversationSchema = z.object({
+  id: z.string(),
+  customerId: z.string(),
+  assignedAgentId: z.string().nullable(),
+  subject: z.string(),
+  status: ConversationStatusSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Conversation = z.infer<typeof ConversationSchema>;
+
+export const MessageSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  senderId: z.string(),
+  body: z.string(),
+  clientMessageId: z.string(),
+  readAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type Message = z.infer<typeof MessageSchema>;
+
+export const CreateMessageRequestSchema = z.object({
+  body: userFacingString().trim().min(1).max(10_000),
+  clientMessageId: userFacingString().trim().min(1).max(100),
+});
+export type CreateMessageRequest = z.infer<typeof CreateMessageRequestSchema>;
+
+export const CreateConversationRequestSchema = z.object({
+  subject: userFacingString().trim().min(1).max(200),
+  initialMessage: CreateMessageRequestSchema.optional(),
+});
+export type CreateConversationRequest = z.infer<typeof CreateConversationRequestSchema>;
+
+export const ListConversationsQuerySchema = PaginationQuerySchema.extend({
+  status: ConversationStatusSchema.optional(),
+});
+export type ListConversationsQuery = z.infer<typeof ListConversationsQuerySchema>;
+
+export const ConversationListResponseSchema = z.object({
+  conversations: z.array(ConversationSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
+
+export const ConversationDetailQuerySchema = PaginationQuerySchema.extend({
+  after: userFacingString().trim().min(1).optional(),
+});
+export type ConversationDetailQuery = z.infer<typeof ConversationDetailQuerySchema>;
+
+export const ConversationDetailResponseSchema = z.object({
+  conversation: ConversationSchema,
+  messages: z.array(MessageSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ConversationDetailResponse = z.infer<
+  typeof ConversationDetailResponseSchema
+>;
+
+export const CreateConversationResponseSchema = z.object({
+  conversation: ConversationSchema,
+  message: MessageSchema.nullable(),
+});
+export type CreateConversationResponse = z.infer<
+  typeof CreateConversationResponseSchema
+>;
+
+export const CreateMessageResponseSchema = z.object({
+  message: MessageSchema,
+});
+export type CreateMessageResponse = z.infer<typeof CreateMessageResponseSchema>;
+
+export const UpdateConversationStatusRequestSchema = z.object({
+  status: ConversationStatusSchema,
+});
+export type UpdateConversationStatusRequest = z.infer<
+  typeof UpdateConversationStatusRequestSchema
+>;
+
+export const UpdateConversationStatusResponseSchema = z.object({
+  conversation: ConversationSchema,
+});
+export type UpdateConversationStatusResponse = z.infer<
+  typeof UpdateConversationStatusResponseSchema
+>;
+
+export const AiDraftStatusSchema = z.enum([
+  'PENDING',
+  'APPROVED',
+  'EDITED',
+  'REJECTED',
+  'STALE',
+]);
+export type AiDraftStatus = z.infer<typeof AiDraftStatusSchema>;
+
+export const DraftCitationSchema = z.object({
+  chunkId: userFacingString().trim().min(1),
+  documentTitle: userFacingString().trim().min(1),
+  excerpt: userFacingString().trim().min(1),
+});
+export type DraftCitation = z.infer<typeof DraftCitationSchema>;
+
+export const GeminiDraftOutputSchema = z.object({
+  draftReply: userFacingString().trim().min(1).max(10_000),
+  citations: z.array(DraftCitationSchema),
+  confidence: z.number().min(0).max(1),
+  needsHuman: z.boolean(),
+  refusalReason: userFacingString().trim().min(1).max(1_000).nullable().optional(),
+});
+export type GeminiDraftOutput = z.infer<typeof GeminiDraftOutputSchema>;
+
+export const EditSummarySchema = z.object({
+  charDelta: z.number().int(),
+  wordDelta: z.number().int(),
+  changeRatio: z.number().min(0).max(1),
+  levenshtein: z.number().int().min(0),
+});
+export type EditSummary = z.infer<typeof EditSummarySchema>;
+
+export const AiDraftSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  triggerMessageId: z.string(),
+  draftText: z.string(),
+  citations: z.array(DraftCitationSchema),
+  grounded: z.boolean(),
+  refusalReason: z.string().nullable(),
+  status: AiDraftStatusSchema,
+  finalText: z.string().nullable(),
+  latencyMs: z.number().int().nullable(),
+  tokenCost: z.number().nullable(),
+  confidence: z.number().nullable(),
+  needsHuman: z.boolean(),
+  editSummary: EditSummarySchema.nullable(),
+  reviewedById: z.string().nullable(),
+  reviewedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type AiDraft = z.infer<typeof AiDraftSchema>;
+
+export const KbSourceTypeSchema = z.enum(['MANUAL', 'UPLOAD', 'SEED', 'URL']);
+export type KbSourceType = z.infer<typeof KbSourceTypeSchema>;
+
+export const CreateKbDocumentRequestSchema = z.object({
+  title: userFacingString().trim().min(1).max(200),
+  content: userFacingString().trim().min(1).max(100_000),
+  sourceType: KbSourceTypeSchema.optional(),
+  source: userFacingString().trim().min(1).max(200).optional(),
+});
+export type CreateKbDocumentRequest = z.infer<typeof CreateKbDocumentRequestSchema>;
+
+export const KbDocumentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  source: z.string().nullable(),
+  sourceType: z.string().nullable(),
+  content: z.string(),
+  chunkCount: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type KbDocument = z.infer<typeof KbDocumentSchema>;
+
+export const CreateKbDocumentResponseSchema = z.object({
+  document: KbDocumentSchema,
+});
+export type CreateKbDocumentResponse = z.infer<typeof CreateKbDocumentResponseSchema>;
+
+export const KbDocumentListResponseSchema = z.object({
+  documents: z.array(KbDocumentSchema),
+});
+export type KbDocumentListResponse = z.infer<typeof KbDocumentListResponseSchema>;
+
+export const GenerateDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+});
+export type GenerateDraftResponse = z.infer<typeof GenerateDraftResponseSchema>;
+
+export const DraftListResponseSchema = z.object({
+  drafts: z.array(AiDraftSchema),
+});
+export type DraftListResponse = z.infer<typeof DraftListResponseSchema>;
+
+export const ApproveDraftRequestSchema = z.object({}).strict();
+export type ApproveDraftRequest = z.infer<typeof ApproveDraftRequestSchema>;
+
+export const EditAndSendDraftRequestSchema = z.object({
+  editedBody: userFacingString().trim().min(1).max(10_000),
+});
+export type EditAndSendDraftRequest = z.infer<typeof EditAndSendDraftRequestSchema>;
+
+export const RejectDraftRequestSchema = z.object({
+  reason: userFacingString().trim().min(1).max(500).optional(),
+});
+export type RejectDraftRequest = z.infer<typeof RejectDraftRequestSchema>;
+
+export const ApproveDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+  message: MessageSchema,
+});
+export type ApproveDraftResponse = z.infer<typeof ApproveDraftResponseSchema>;
+
+export const EditAndSendDraftResponseSchema = ApproveDraftResponseSchema;
+export type EditAndSendDraftResponse = ApproveDraftResponse;
+
+export const RejectDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+});
+export type RejectDraftResponse = z.infer<typeof RejectDraftResponseSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

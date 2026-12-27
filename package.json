@@ -10,7 +10,7 @@
     "build": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api build && pnpm --filter @resolveai/web build",
     "lint": "pnpm --filter @resolveai/shared lint && pnpm --filter @resolveai/api lint && pnpm --filter @resolveai/web lint",
     "typecheck": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api prisma:generate && pnpm -r typecheck",
-    "test": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api test",
+    "test": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api test && pnpm --filter @resolveai/web test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @resolveai/api prisma:migrate",

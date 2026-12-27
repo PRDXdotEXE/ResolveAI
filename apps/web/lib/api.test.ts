@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from './api';
+import { ApiClientError } from './errors';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('typed API client', () => {
+  it('logs in and returns the shared auth contract', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(200, {
+          token: 'jwt-token',
+          user: {
+            id: 'u1',
+            email: 'casey@resolveai.demo',
+            name: 'Casey Customer',
+            role: 'CUSTOMER',
+            createdAt: '2026-12-27T10:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    const result = await api.auth.login({
+      email: 'casey@example.com',
+      password: 'password123',
+    });
+    expect(result.token).toBe('jwt-token');
+    expect(result.user.role).toBe('CUSTOMER');
+  });
+
+  it('turns API error payloads into ApiClientError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(401, {
+          error: { code: 'UNAUTHORIZED', message: 'Invalid email or password' },
+        }),
+      ),
+    );
+
+    await expect(
+      api.auth.login({ email: 'casey@resolveai.demo', password: 'wrong-password' }),
+    ).rejects.toMatchObject({
+      name: 'ApiClientError',
+      status: 401,
+      code: 'UNAUTHORIZED',
+    } satisfies Partial<ApiClientError>);
+  });
+
+  it('accepts a 503 health payload as a typed status card', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(503, {
+          status: 'error',
+          db: 'down',
+          pgvector: false,
+        }),
+      ),
+    );
+
+    await expect(api.health.get()).resolves.toEqual({
+      status: 'error',
+      db: 'down',
+      pgvector: false,
+    });
+  });
+});
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

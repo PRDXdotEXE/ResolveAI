@@ -41,6 +41,38 @@ describe('auth API', () => {
     expect(ApiErrorSchema.parse(response.body).error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('signs in a seeded demo account without a client password', async () => {
+    const app = createApp(db);
+    db.__users.push({
+      id: 'demo-agent',
+      email: 'alex@resolveai.demo',
+      name: 'Alex Agent',
+      passwordHash: 'unused',
+      role: 'AGENT',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const response = await request(app).post('/api/auth/demo').send({
+      role: 'AGENT',
+    });
+
+    expect(response.status).toBe(200);
+    const body = AuthResponseSchema.parse(response.body);
+    expect(body.user.email).toBe('alex@resolveai.demo');
+    expect(body.user.role).toBe('AGENT');
+    expect(body.token.length).toBeGreaterThan(10);
+  });
+
+  it('returns 404 when the requested demo account is missing', async () => {
+    const response = await request(createApp(db)).post('/api/auth/demo').send({
+      role: 'CUSTOMER',
+    });
+
+    expect(response.status).toBe(404);
+    expect(ApiErrorSchema.parse(response.body).error.code).toBe('NOT_FOUND');
+  });
+
   it('logs in with valid credentials', async () => {
     const app = createApp(db);
     await request(app).post('/api/auth/register').send({

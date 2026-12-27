@@ -2,7 +2,7 @@
 
 Real-time customer support inbox with human-approved AI replies and an evaluation tab.
 
-This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery. Step 4 adds knowledge-base upload, pgvector retrieval, and human-approved Gemini drafts.
+This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery. Step 4 adds knowledge-base upload, pgvector retrieval, and human-approved Gemini drafts. Step 5 adds the clickable Customer Chat, HITL Agent Inbox, and Knowledge Base UI.
 
 Prisma ORM 7 is pinned so the project keeps `apps/api/prisma/schema.prisma`. pgvector is enabled there with `previewFeatures = ["postgresqlExtensions"]` and `extensions = [vector]`.
 
@@ -48,10 +48,12 @@ Then open:
 - Web: [http://localhost:3000](http://localhost:3000)
 - API health: [http://localhost:4000/health](http://localhost:4000/health)
 
-Seeded demo accounts (password `ResolveAI-demo-1`):
+Use **Sign in as Demo Customer** or **Sign in as Demo Agent** on `/login`, `/chat`, or `/inbox`. Seeded demo accounts (password `ResolveAI-demo-1`):
 
 - Customer: `casey@resolveai.demo`
 - Agent: `alex@resolveai.demo`
+
+Customer Chat lives at `/chat`. The agent workspace, AI draft review, and knowledge-base manager live at `/inbox`.
 
 Stop the database with `pnpm db:down`.
 
@@ -63,7 +65,7 @@ Stop the database with `pnpm db:down`.
 | `pnpm build`     | Build shared, API, and web                   |
 | `pnpm lint`      | Lint every workspace package                 |
 | `pnpm typecheck` | Typecheck every workspace package            |
-| `pnpm test`      | Run API Vitest suite                         |
+| `pnpm test`      | Run API and web Vitest suites                |
 | `pnpm db:up`     | Start local Postgres + pgvector              |
 | `pnpm db:down`   | Stop the local database                      |
 | `pnpm db:seed`   | Insert demo users, a sample conversation, and KB documents |
@@ -73,6 +75,7 @@ Stop the database with `pnpm db:down`.
 - `GET /health` — database `SELECT 1` plus pgvector extension check
 - `POST /api/auth/register` — create a customer account
 - `POST /api/auth/login` — exchange email and password for a JWT
+- `POST /api/auth/demo` — sign in as the seeded demo customer or agent
 - `GET /api/auth/me` — current authenticated user
 - `POST /api/conversations` — customer creates a conversation
 - `GET /api/conversations` — cursor-paginated conversation list
@@ -90,7 +93,7 @@ Stop the database with `pnpm db:down`.
 
 Send `Authorization: Bearer <token>` on authenticated routes.
 
-Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`.
+Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`. REST calls from the UI go through the typed client in `apps/web/lib/api.ts`.
 
 ## Environment variables
 

@@ -77,6 +77,11 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+export const DemoLoginRequestSchema = z.object({
+  role: z.enum(['CUSTOMER', 'AGENT']),
+});
+export type DemoLoginRequest = z.infer<typeof DemoLoginRequestSchema>;
+
 export const AuthResponseSchema = z.object({
   token: z.string(),
   user: PublicUserSchema,

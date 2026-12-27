@@ -1,0 +1,170 @@
+import type {
+  AiDraft,
+  Conversation,
+  ConversationStatus,
+  DraftStaleEvent,
+  Message,
+  MessagesReadReceipt,
+} from '@resolveai/shared';
+import { mergeMessagesById } from './socket';
+
+export type InboxFilter = ConversationStatus | 'ALL';
+
+export type ConversationPreview = {
+  conversation: Conversation;
+  latestMessage: Message | null;
+  unreadCount: number;
+};
+
+export function applyIncomingMessage(
+  messages: Message[],
+  incoming: Message,
+): Message[] {
+  return mergeMessagesById(messages, [incoming]);
+}
+
+export function applyReadReceipt(
+  messages: Message[],
+  receipt: MessagesReadReceipt,
+): Message[] {
+  const ids = new Set(receipt.messageIds);
+  return messages.map((message) =>
+    ids.has(message.id) ? { ...message, readAt: receipt.readAt } : message,
+  );
+}
+
+export function unreadCount(messages: Message[], currentUserId: string): number {
+  return messages.filter(
+    (message) => message.senderId !== currentUserId && message.readAt === null,
+  ).length;
+}
+
+export function latestMessage(messages: Message[]): Message | null {
+  return messages.length > 0 ? (messages[messages.length - 1] ?? null) : null;
+}
+
+export function messagesForConversation(
+  messages: Message[],
+  conversationId: string,
+): Message[] {
+  return messages.filter((message) => message.conversationId === conversationId);
+}
+
+export function lastPersistedMessageId(
+  messages: Message[],
+  conversationId?: string,
+): string | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (
+      message &&
+      !message.id.startsWith('pending:') &&
+      (!conversationId || message.conversationId === conversationId)
+    ) {
+      return message.id;
+    }
+  }
+  return null;
+}
+
+export function canReviewDraft(draft: AiDraft | null | undefined): boolean {
+  return draft?.status === 'PENDING';
+}
+
+export function latestDraft(drafts: AiDraft[]): AiDraft | null {
+  return drafts[0] ?? null;
+}
+
+export function upsertDraft(drafts: AiDraft[], draft: AiDraft): AiDraft[] {
+  const rest = drafts.filter((item) => item.id !== draft.id);
+  return [draft, ...rest].sort((left, right) => {
+    const created = right.createdAt.localeCompare(left.createdAt);
+    return created !== 0 ? created : right.id.localeCompare(left.id);
+  });
+}
+
+export function applyDraftStale(
+  drafts: AiDraft[],
+  event: DraftStaleEvent,
+): AiDraft[] {
+  const byId = new Map(event.drafts.map((draft) => [draft.id, draft]));
+  const staleIds = new Set(event.draftIds);
+  return drafts.map((draft) => {
+    const updated = byId.get(draft.id);
+    if (updated) {
+      return updated;
+    }
+    if (staleIds.has(draft.id) && draft.status === 'PENDING') {
+      return { ...draft, status: 'STALE' };
+    }
+    return draft;
+  });
+}
+
+export function filterConversations(
+  conversations: Conversation[],
+  filter: InboxFilter,
+): Conversation[] {
+  if (filter === 'ALL') {
+    return conversations;
+  }
+  return conversations.filter((conversation) => conversation.status === filter);
+}
+
+export function upsertConversation(
+  conversations: Conversation[],
+  conversation: Conversation,
+): Conversation[] {
+  const rest = conversations.filter((item) => item.id !== conversation.id);
+  return [conversation, ...rest].sort((left, right) => {
+    const created = right.createdAt.localeCompare(left.createdAt);
+    return created !== 0 ? created : right.id.localeCompare(left.id);
+  });
+}
+
+export function isAgentRole(role: string | undefined): boolean {
+  return role === 'AGENT' || role === 'ADMIN';
+}
+
+export function createOptimisticMessage(input: {
+  conversationId: string;
+  senderId: string;
+  body: string;
+  clientMessageId: string;
+}): Message {
+  return {
+    id: `pending:${input.clientMessageId}`,
+    conversationId: input.conversationId,
+    senderId: input.senderId,
+    body: input.body,
+    clientMessageId: input.clientMessageId,
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function replaceOptimisticMessage(
+  messages: Message[],
+  clientMessageId: string,
+  persisted: Message,
+): Message[] {
+  const withoutPending = messages.filter(
+    (message) =>
+      !(
+        message.clientMessageId === clientMessageId &&
+        message.id.startsWith('pending:')
+      ),
+  );
+  return mergeMessagesById(withoutPending, [persisted]);
+}
+
+export function markOptimisticFailed(
+  messages: Message[],
+  clientMessageId: string,
+): Message[] {
+  return messages.map((message) =>
+    message.clientMessageId === clientMessageId && message.id.startsWith('pending:')
+      ? { ...message, body: message.body }
+      : message,
+  );
+}
