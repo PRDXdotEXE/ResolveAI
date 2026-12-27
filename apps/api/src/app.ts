@@ -3,11 +3,15 @@ import express, { type Express } from 'express';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { prisma } from './lib/prisma.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import type { InboxServer } from './realtime/emit.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createConversationsRouter } from './routes/conversations.js';
 import { createHealthRouter } from './routes/health.js';
 
-export function createApp(db: PrismaClient = prisma): Express {
+export function createApp(
+  db: PrismaClient = prisma,
+  getIo?: () => InboxServer | undefined,
+): Express {
   const app = express();
 
   app.use(
@@ -18,7 +22,7 @@ export function createApp(db: PrismaClient = prisma): Express {
   app.use(express.json());
   app.use(createHealthRouter(db));
   app.use('/api/auth', createAuthRouter(db));
-  app.use('/api/conversations', createConversationsRouter(db));
+  app.use('/api/conversations', createConversationsRouter(db, getIo));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

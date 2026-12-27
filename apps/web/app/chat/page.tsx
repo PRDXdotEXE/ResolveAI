@@ -4,7 +4,7 @@ export default function CustomerChatPage() {
   return (
     <PlaceholderPage
       title="Customer Chat"
-      body="Placeholder for the customer conversation UI. Live messages and Socket.IO wiring come next."
+      body="Placeholder for the customer conversation UI. The typed Socket.IO helper is in apps/web/lib/socket.ts for the inbox work in Step 5."
     />
   );
 }
