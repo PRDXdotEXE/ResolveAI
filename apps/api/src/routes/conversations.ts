@@ -19,6 +19,7 @@ import {
   listMessagesAfter,
 } from '../lib/messages.js';
 import { serializeConversation, serializeMessage } from '../lib/serialize.js';
+import { markPendingDraftsStale } from '../lib/staleDrafts.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
@@ -68,6 +69,7 @@ export function createConversationsRouter(
         : null;
       if (initialMessage) {
         emitMessageNew(getIo?.(), initialMessage, user.role);
+        await markPendingDraftsStale(db, conversation.id, getIo?.());
       }
 
       const body = CreateConversationResponseSchema.parse({
@@ -169,6 +171,7 @@ export function createConversationsRouter(
         user,
         routeParam(req.params.id) ?? '',
         req.body,
+        getIo?.(),
       );
 
       if (result.created) {

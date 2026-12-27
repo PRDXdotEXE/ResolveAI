@@ -2,7 +2,7 @@
 
 Real-time customer support inbox with human-approved AI replies and an evaluation tab.
 
-This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery.
+This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery. Step 4 adds knowledge-base upload, pgvector retrieval, and human-approved Gemini drafts.
 
 Prisma ORM 7 is pinned so the project keeps `apps/api/prisma/schema.prisma`. pgvector is enabled there with `previewFeatures = ["postgresqlExtensions"]` and `extensions = [vector]`.
 
@@ -36,7 +36,7 @@ pnpm db:up
 pnpm --filter @resolveai/api prisma:generate
 pnpm --filter @resolveai/api exec prisma migrate deploy
 
-# 5. Seed a demo customer, agent, and conversation
+# 5. Seed a demo customer, agent, conversation, and sample KB documents
 pnpm db:seed
 
 # 6. Run the API and web app together
@@ -66,7 +66,7 @@ Stop the database with `pnpm db:down`.
 | `pnpm test`      | Run API Vitest suite                         |
 | `pnpm db:up`     | Start local Postgres + pgvector              |
 | `pnpm db:down`   | Stop the local database                      |
-| `pnpm db:seed`   | Insert demo users and a sample conversation  |
+| `pnpm db:seed`   | Insert demo users, a sample conversation, and KB documents |
 
 ## API overview
 
@@ -79,10 +79,18 @@ Stop the database with `pnpm db:down`.
 - `GET /api/conversations/:id` — conversation details and messages (`after` returns messages created after that message id)
 - `POST /api/conversations/:id/messages` — send a message, idempotent on `(sender, clientMessageId)`
 - `PATCH /api/conversations/:id/status` — agent/admin status updates
+- `POST /api/kb/documents` — agent/admin upload; chunks and embeds the document
+- `GET /api/kb/documents` — list knowledge-base documents with chunk counts
+- `DELETE /api/kb/documents/:id` — delete a document and its chunks
+- `POST /api/conversations/:id/draft` — retrieve KB context and generate a grounded Gemini draft
+- `GET /api/conversations/:id/drafts` — list drafts newest-first
+- `POST /api/drafts/:id/approve` — send the pending draft as an agent message
+- `POST /api/drafts/:id/edit-and-send` — send an edited body and store the edit summary
+- `POST /api/drafts/:id/reject` — reject a pending draft without messaging the customer
 
 Send `Authorization: Bearer <token>` on authenticated routes.
 
-Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. The web helper lives in `apps/web/lib/socket.ts`.
+Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`.
 
 ## Environment variables
 
@@ -93,5 +101,8 @@ See `.env.example`:
 - `JWT_SECRET`
 - `NEXT_PUBLIC_API_URL`
 - `GEMINI_API_KEY`
+- `GEMINI_CHAT_MODEL` (default `gemini-2.5-flash`)
+- `GEMINI_EMBEDDING_MODEL` (default `text-embedding-004`)
+- `AI_TIMEOUT_MS` (default `15000`)
 
-Set `RUN_DB_TESTS=1` to enable the live `/health` database test. The default Vitest suite mocks Prisma and does not need Docker.
+Set `RUN_DB_TESTS=1` to enable the live `/health` database test. The default Vitest suite mocks Prisma and Gemini and does not need Docker or a live API key.

@@ -4,9 +4,11 @@ import {
   type Message,
 } from '@resolveai/shared';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import type { InboxServer } from '../realtime/emit.js';
 import { loadConversationForUser, type AuthedUser } from './conversations.js';
 import { AppError } from './errors.js';
 import { serializeMessage } from './serialize.js';
+import { markPendingDraftsStale } from './staleDrafts.js';
 import { parseWithSchema } from './validate.js';
 
 type MessageRecord = {
@@ -30,10 +32,11 @@ export async function createConversationMessage(
   user: AuthedUser,
   conversationId: string,
   rawInput: unknown,
+  io?: InboxServer,
 ): Promise<CreatedMessageResult> {
   const input = parseWithSchema(CreateMessageRequestSchema, rawInput);
   const conversation = await loadConversationForUser(db, conversationId, user);
-  return persistConversationMessage(db, user, conversation.id, input);
+  return persistConversationMessage(db, user, conversation.id, input, io);
 }
 
 export async function persistConversationMessage(
@@ -41,6 +44,7 @@ export async function persistConversationMessage(
   user: AuthedUser,
   conversationId: string,
   input: CreateMessageRequest,
+  io?: InboxServer,
 ): Promise<CreatedMessageResult> {
   const existing = await db.message.findUnique({
     where: {
@@ -74,6 +78,10 @@ export async function persistConversationMessage(
       where: { id: conversationId },
       data: { updatedAt: new Date() },
     });
+
+    if (user.role === 'CUSTOMER') {
+      await markPendingDraftsStale(db, conversationId, io);
+    }
 
     return {
       message: serializeMessage(message),

@@ -197,23 +197,120 @@ export const AiDraftStatusSchema = z.enum([
 ]);
 export type AiDraftStatus = z.infer<typeof AiDraftStatusSchema>;
 
+export const DraftCitationSchema = z.object({
+  chunkId: userFacingString().trim().min(1),
+  documentTitle: userFacingString().trim().min(1),
+  excerpt: userFacingString().trim().min(1),
+});
+export type DraftCitation = z.infer<typeof DraftCitationSchema>;
+
+export const GeminiDraftOutputSchema = z.object({
+  draftReply: userFacingString().trim().min(1).max(10_000),
+  citations: z.array(DraftCitationSchema),
+  confidence: z.number().min(0).max(1),
+  needsHuman: z.boolean(),
+  refusalReason: userFacingString().trim().min(1).max(1_000).nullable().optional(),
+});
+export type GeminiDraftOutput = z.infer<typeof GeminiDraftOutputSchema>;
+
+export const EditSummarySchema = z.object({
+  charDelta: z.number().int(),
+  wordDelta: z.number().int(),
+  changeRatio: z.number().min(0).max(1),
+  levenshtein: z.number().int().min(0),
+});
+export type EditSummary = z.infer<typeof EditSummarySchema>;
+
 export const AiDraftSchema = z.object({
   id: z.string(),
   conversationId: z.string(),
   triggerMessageId: z.string(),
   draftText: z.string(),
-  citations: z.unknown(),
+  citations: z.array(DraftCitationSchema),
   grounded: z.boolean(),
   refusalReason: z.string().nullable(),
   status: AiDraftStatusSchema,
   finalText: z.string().nullable(),
   latencyMs: z.number().int().nullable(),
   tokenCost: z.number().nullable(),
+  confidence: z.number().nullable(),
+  needsHuman: z.boolean(),
+  editSummary: EditSummarySchema.nullable(),
   reviewedById: z.string().nullable(),
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type AiDraft = z.infer<typeof AiDraftSchema>;
+
+export const KbSourceTypeSchema = z.enum(['MANUAL', 'UPLOAD', 'SEED', 'URL']);
+export type KbSourceType = z.infer<typeof KbSourceTypeSchema>;
+
+export const CreateKbDocumentRequestSchema = z.object({
+  title: userFacingString().trim().min(1).max(200),
+  content: userFacingString().trim().min(1).max(100_000),
+  sourceType: KbSourceTypeSchema.optional(),
+  source: userFacingString().trim().min(1).max(200).optional(),
+});
+export type CreateKbDocumentRequest = z.infer<typeof CreateKbDocumentRequestSchema>;
+
+export const KbDocumentSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  source: z.string().nullable(),
+  sourceType: z.string().nullable(),
+  content: z.string(),
+  chunkCount: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type KbDocument = z.infer<typeof KbDocumentSchema>;
+
+export const CreateKbDocumentResponseSchema = z.object({
+  document: KbDocumentSchema,
+});
+export type CreateKbDocumentResponse = z.infer<typeof CreateKbDocumentResponseSchema>;
+
+export const KbDocumentListResponseSchema = z.object({
+  documents: z.array(KbDocumentSchema),
+});
+export type KbDocumentListResponse = z.infer<typeof KbDocumentListResponseSchema>;
+
+export const GenerateDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+});
+export type GenerateDraftResponse = z.infer<typeof GenerateDraftResponseSchema>;
+
+export const DraftListResponseSchema = z.object({
+  drafts: z.array(AiDraftSchema),
+});
+export type DraftListResponse = z.infer<typeof DraftListResponseSchema>;
+
+export const ApproveDraftRequestSchema = z.object({}).strict();
+export type ApproveDraftRequest = z.infer<typeof ApproveDraftRequestSchema>;
+
+export const EditAndSendDraftRequestSchema = z.object({
+  editedBody: userFacingString().trim().min(1).max(10_000),
+});
+export type EditAndSendDraftRequest = z.infer<typeof EditAndSendDraftRequestSchema>;
+
+export const RejectDraftRequestSchema = z.object({
+  reason: userFacingString().trim().min(1).max(500).optional(),
+});
+export type RejectDraftRequest = z.infer<typeof RejectDraftRequestSchema>;
+
+export const ApproveDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+  message: MessageSchema,
+});
+export type ApproveDraftResponse = z.infer<typeof ApproveDraftResponseSchema>;
+
+export const EditAndSendDraftResponseSchema = ApproveDraftResponseSchema;
+export type EditAndSendDraftResponse = ApproveDraftResponse;
+
+export const RejectDraftResponseSchema = z.object({
+  draft: AiDraftSchema,
+});
+export type RejectDraftResponse = z.infer<typeof RejectDraftResponseSchema>;
 
 export const ApiErrorSchema = z.object({
   error: z.object({

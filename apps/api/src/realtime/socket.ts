@@ -174,6 +174,7 @@ async function handleMessageSend(
         body: input.body,
         clientMessageId: input.clientMessageId,
       },
+      io,
     );
 
     if (result.created) {

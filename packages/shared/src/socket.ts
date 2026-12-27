@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { CreateMessageRequestSchema, MessageSchema } from './schemas.js';
+import {
+  AiDraftSchema,
+  CreateMessageRequestSchema,
+  MessageSchema,
+} from './schemas.js';
 
 function socketIdString() {
   return z
@@ -21,6 +25,8 @@ export const SOCKET_EVENTS = {
   messagesRead: 'messages:read',
   messagesReadReceipt: 'messages:read_receipt',
   conversationSync: 'conversation:sync',
+  draftReady: 'draft:ready',
+  draftStale: 'draft:stale',
 } as const;
 
 export const SocketErrorSchema = z.object({
@@ -101,6 +107,18 @@ export const ConversationSyncAckSchema = z.discriminatedUnion('ok', [
 ]);
 export type ConversationSyncAck = z.infer<typeof ConversationSyncAckSchema>;
 
+export const DraftReadyEventSchema = z.object({
+  draft: AiDraftSchema,
+});
+export type DraftReadyEvent = z.infer<typeof DraftReadyEventSchema>;
+
+export const DraftStaleEventSchema = z.object({
+  conversationId: z.string(),
+  draftIds: z.array(z.string()),
+  drafts: z.array(AiDraftSchema),
+});
+export type DraftStaleEvent = z.infer<typeof DraftStaleEventSchema>;
+
 export const MessagesReadAckSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), receipt: MessagesReadReceiptSchema }),
   z.object({ ok: z.literal(false), error: SocketErrorSchema }),
@@ -139,4 +157,6 @@ export interface ServerToClientEvents {
   'typing:start': (payload: TypingEvent) => void;
   'typing:stop': (payload: TypingEvent) => void;
   'messages:read_receipt': (payload: MessagesReadReceipt) => void;
+  'draft:ready': (payload: DraftReadyEvent) => void;
+  'draft:stale': (payload: DraftStaleEvent) => void;
 }

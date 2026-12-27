@@ -2,6 +2,8 @@ import { createServer, type Server as HttpServer } from 'node:http';
 import type { Express } from 'express';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { prisma } from './lib/prisma.js';
+import { createDefaultAiRuntime } from './lib/rag/runtime.js';
+import type { AiRuntime } from './lib/rag/types.js';
 import { createApp } from './app.js';
 import type { InboxServer } from './realtime/emit.js';
 import { attachSocketServer, createInboxServer } from './realtime/socket.js';
@@ -12,9 +14,12 @@ export type RealtimeServer = {
   io: InboxServer;
 };
 
-export function createRealtimeServer(db: PrismaClient = prisma): RealtimeServer {
+export function createRealtimeServer(
+  db: PrismaClient = prisma,
+  ai: AiRuntime = createDefaultAiRuntime(),
+): RealtimeServer {
   const ioHolder: { current?: InboxServer } = {};
-  const app = createApp(db, () => ioHolder.current);
+  const app = createApp(db, () => ioHolder.current, ai);
   const httpServer = createServer(app);
   const io = createInboxServer(
     httpServer,
