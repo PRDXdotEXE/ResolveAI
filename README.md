@@ -75,6 +75,7 @@ Stop the database with `pnpm db:down`.
 - `GET /health` — database `SELECT 1` plus pgvector extension check
 - `POST /api/auth/register` — create a customer account
 - `POST /api/auth/login` — exchange email and password for a JWT
+- `POST /api/auth/demo` — sign in as the seeded demo customer or agent
 - `GET /api/auth/me` — current authenticated user
 - `POST /api/conversations` — customer creates a conversation
 - `GET /api/conversations` — cursor-paginated conversation list

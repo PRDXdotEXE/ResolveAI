@@ -9,7 +9,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { LoginRequest, PublicUser, RegisterRequest } from '@resolveai/shared';
+import type {
+  DemoLoginRequest,
+  LoginRequest,
+  PublicUser,
+  RegisterRequest,
+} from '@resolveai/shared';
 import { api } from '@/lib/api';
 import {
   clearStoredToken,
@@ -23,6 +28,7 @@ type AuthContextValue = {
   token: string | null;
   loading: boolean;
   login: (input: LoginRequest) => Promise<PublicUser>;
+  loginDemo: (input: DemoLoginRequest) => Promise<PublicUser>;
   register: (input: RegisterRequest) => Promise<PublicUser>;
   logout: () => void;
 };
@@ -88,6 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [persistSession],
   );
 
+  const loginDemo = useCallback(
+    async (input: DemoLoginRequest) => {
+      const result = await api.auth.demoLogin(input);
+      persistSession(result.token, result.user);
+      return result.user;
+    },
+    [persistSession],
+  );
+
   const register = useCallback(
     async (input: RegisterRequest) => {
       const result = await api.auth.register(input);
@@ -104,8 +119,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, login, register, logout }),
-    [user, token, loading, login, register, logout],
+    () => ({ user, token, loading, login, loginDemo, register, logout }),
+    [user, token, loading, login, loginDemo, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

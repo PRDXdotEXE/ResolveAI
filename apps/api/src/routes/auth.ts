@@ -1,6 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import {
   AuthResponseSchema,
+  DemoLoginRequestSchema,
   LoginRequestSchema,
   MeResponseSchema,
   RegisterRequestSchema,
@@ -66,6 +67,34 @@ export function createAuthRouter(db: PrismaClient): ExpressRouter {
         user: serializeUser(user),
       });
       res.status(201).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  authRouter.post('/demo', async (req, res, next) => {
+    try {
+      const input = parseWithSchema(DemoLoginRequestSchema, req.body);
+      const email =
+        input.role === 'AGENT' ? 'alex@resolveai.demo' : 'casey@resolveai.demo';
+      const user = await db.user.findUnique({ where: { email } });
+      if (!user || user.role !== input.role) {
+        throw new AppError(
+          404,
+          'NOT_FOUND',
+          'Demo account is not available. Seed the database and try again.',
+        );
+      }
+
+      const body = AuthResponseSchema.parse({
+        token: signAuthToken({
+          sub: user.id,
+          email: user.email,
+          role: user.role,
+        }),
+        user: serializeUser(user),
+      });
+      res.status(200).json(body);
     } catch (error) {
       next(error);
     }

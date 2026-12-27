@@ -26,8 +26,8 @@ describe('typed API client', () => {
     );
 
     const result = await api.auth.login({
-      email: 'casey@resolveai.demo',
-      password: 'ResolveAI-demo-1',
+      email: 'casey@example.com',
+      password: 'password123',
     });
     expect(result.token).toBe('jwt-token');
     expect(result.user.role).toBe('CUSTOMER');

@@ -33,6 +33,7 @@ import {
   type HealthResponse,
   type KbDocumentListResponse,
   type ListConversationsQuery,
+  type DemoLoginRequest,
   type LoginRequest,
   type MeResponse,
   type Message,
@@ -144,6 +145,12 @@ export const api = {
     },
     login(input: LoginRequest): Promise<AuthResponse> {
       return request('/api/auth/login', AuthResponseSchema, {
+        method: 'POST',
+        body: input,
+      });
+    },
+    demoLogin(input: DemoLoginRequest): Promise<AuthResponse> {
+      return request('/api/auth/demo', AuthResponseSchema, {
         method: 'POST',
         body: input,
       });

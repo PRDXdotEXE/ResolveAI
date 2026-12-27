@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
 import { useAuth } from './AuthProvider';
 
@@ -14,7 +13,7 @@ export function AuthPanel({
   title?: string;
   subtitle?: string;
 }) {
-  const { login, register } = useAuth();
+  const { login, loginDemo, register } = useAuth();
   const [tab, setTab] = useState<AuthTab>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -42,11 +41,10 @@ export function AuthPanel({
   }
 
   async function signInDemo(kind: 'customer' | 'agent') {
-    const account = kind === 'customer' ? DEMO_CUSTOMER : DEMO_AGENT;
     setError(null);
     setPending(kind);
     try {
-      await login({ email: account.email, password: account.password });
+      await loginDemo({ role: kind === 'customer' ? 'CUSTOMER' : 'AGENT' });
     } catch (caught) {
       setError(userFacingError(caught));
     } finally {

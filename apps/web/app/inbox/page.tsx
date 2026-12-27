@@ -12,7 +12,6 @@ import { MessageThread } from '@/components/MessageThread';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
-import { DEMO_AGENT } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
@@ -43,7 +42,7 @@ import {
 const filters: InboxFilter[] = ['OPEN', 'RESOLVED', 'ALL'];
 
 export default function AgentInboxPage() {
-  const { user, token, loading, login } = useAuth();
+  const { user, token, loading, loginDemo } = useAuth();
   const { socket, connection } = useResolveSocket(token);
   const [filter, setFilter] = useState<InboxFilter>('OPEN');
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -488,7 +487,7 @@ export default function AgentInboxPage() {
   async function switchToDemoAgent() {
     setSwitching(true);
     try {
-      await login({ email: DEMO_AGENT.email, password: DEMO_AGENT.password });
+      await loginDemo({ role: 'AGENT' });
     } catch (caught) {
       setListError(userFacingError(caught));
     } finally {
