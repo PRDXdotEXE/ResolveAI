@@ -11,6 +11,7 @@ import type {
   ServerToClientEvents,
   TypingPayload,
 } from '@resolveai/shared';
+import { getApiBaseUrl } from './config';
 
 export type ResolveSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -20,13 +21,12 @@ export type CreateResolveSocketOptions = {
   autoConnect?: boolean;
 };
 
-const DEFAULT_API_URL = 'http://localhost:4000';
 const ACK_TIMEOUT_MS = 8_000;
 
 export function createResolveSocket(
   options: CreateResolveSocketOptions,
 ): ResolveSocket {
-  const url = options.url ?? process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
+  const url = options.url ?? getApiBaseUrl();
 
   return io(url, {
     autoConnect: options.autoConnect ?? true,
