@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "AiDraft" ADD COLUMN "confidence" DOUBLE PRECISION;
+ALTER TABLE "AiDraft" ADD COLUMN "needsHuman" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "AiDraft" ADD COLUMN "generationMeta" JSONB;
+ALTER TABLE "AiDraft" ADD COLUMN "editSummary" JSONB;

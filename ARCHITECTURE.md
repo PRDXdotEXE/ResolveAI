@@ -64,3 +64,14 @@ Every Socket.IO handshake authenticates with the existing JWT verifier, reading 
 
 **Trade-offs**
 Handshake auth keeps unauthenticated sockets off the server, but a stolen token still works until expiry, same as REST. Room membership is a delivery optimization; authorization still happens on the event, so a client that guesses a room name cannot read or write without passing RBAC. `lastSeenMessageId` recovery is simple and duplicate-safe when the client merges by message id, but it loads the conversation timeline to find the watermark. That is acceptable at inbox scale; a `(conversationId, createdAt, id)` cursor query would be the next step if threads grow large.
+
+### Entry #4 — RAG chunking, pgvector retrieval, grounded Gemini drafts, and HITL stale-draft review
+
+**Problem**
+Agents need draft replies that stay tied to ResolveAI policy, not model memory. The same conversation can receive a new customer message while a draft is waiting, so an old suggestion must not be sendable after the question has changed. Gemini also has to be optional in CI, which cannot depend on Docker or a live API key.
+
+**Decision**
+Knowledge-base uploads are validated with shared Zod schemas, split by a deterministic overlapping chunker, embedded as 768-d vectors, and stored on `KbChunk`. Retrieval uses pgvector cosine distance (`1 - (embedding <=> query)`) with top-K 4 and a 0.35 similarity floor. If nothing clears the floor, the API writes a refusal draft (`needsHuman: true`, empty citations) and skips the chat model. Otherwise Gemini must return structured JSON; the API parses that payload with Zod and keeps only citations whose `chunkId` was actually retrieved. Drafts move through `PENDING -> APPROVED | EDITED | REJECTED | STALE`. Only `PENDING` drafts can be reviewed. A new customer message, or a newly generated draft, marks remaining `PENDING` rows `STALE` and emits `draft:stale` to the `agents` room. Approve and edit-and-send reuse the shared message pipeline so `message:new` still broadcasts. Tests inject a fake LLM/embedding runtime; live Gemini calls use `AbortController` timeouts and retry transient 429/5xx responses.
+
+**Trade-offs**
+Character chunking with sentence/paragraph preference is easy to unit-test and does not need a tokenizer, but it is coarser than token-aware splitters. A single Postgres instance keeps inbox rows and vectors together, while retrieval quality still depends on the embedding model and the 0.35 floor. Refusing when retrieval is weak avoids hallucinated policy, at the cost of more drafts that a human must write from scratch. In-memory rate limits protect the draft and upload endpoints in one process; a multi-instance deploy would need a shared limiter.

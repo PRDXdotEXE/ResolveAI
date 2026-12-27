@@ -94,6 +94,10 @@ model AiDraft {
   finalText        String?
   latencyMs        Int?
   tokenCost        Float?
+  confidence       Float?
+  needsHuman       Boolean       @default(false)
+  generationMeta   Json?
+  editSummary      Json?
   reviewedById     String?
   reviewedBy       User?         @relation("DraftReviewer", fields: [reviewedById], references: [id])
   reviewedAt       DateTime?

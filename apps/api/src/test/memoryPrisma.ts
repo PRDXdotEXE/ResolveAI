@@ -1,5 +1,7 @@
 import type { ConversationStatus, Role } from '../generated/prisma/enums.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { rankChunksByCosine } from '../lib/rag/retrieve.js';
+import { parseVectorLiteral } from '../lib/rag/similarity.js';
 
 type UserRecord = {
   id: string;
@@ -31,6 +33,47 @@ type MessageRecord = {
   createdAt: Date;
 };
 
+type AiDraftStatus = 'PENDING' | 'APPROVED' | 'EDITED' | 'REJECTED' | 'STALE';
+
+export type AiDraftRecord = {
+  id: string;
+  conversationId: string;
+  triggerMessageId: string;
+  draftText: string;
+  citations: unknown;
+  grounded: boolean;
+  refusalReason: string | null;
+  status: AiDraftStatus;
+  finalText: string | null;
+  latencyMs: number | null;
+  tokenCost: number | null;
+  confidence: number | null;
+  needsHuman: boolean;
+  generationMeta: unknown;
+  editSummary: unknown;
+  reviewedById: string | null;
+  reviewedAt: Date | null;
+  createdAt: Date;
+};
+
+export type KbDocumentRecord = {
+  id: string;
+  title: string;
+  source: string | null;
+  content: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type KbChunkRecord = {
+  id: string;
+  documentId: string;
+  content: string;
+  chunkIndex: number;
+  embedding: number[] | null;
+  createdAt: Date;
+};
+
 type UniqueConstraintError = Error & { code: 'P2002' };
 type NotFoundError = Error & { code: 'P2025' };
 
@@ -38,12 +81,29 @@ export type MemoryPrisma = PrismaClient & {
   __users: UserRecord[];
   __conversations: ConversationRecord[];
   __messages: MessageRecord[];
+  __drafts: AiDraftRecord[];
+  __kbDocuments: KbDocumentRecord[];
+  __kbChunks: KbChunkRecord[];
+  searchSimilarChunks: (
+    embedding: number[],
+    topK: number,
+  ) => Array<{
+    id: string;
+    documentId: string;
+    documentTitle: string;
+    content: string;
+    chunkIndex: number;
+    similarity: number;
+  }>;
 };
 
 export function createMemoryPrisma(): MemoryPrisma {
   const users: UserRecord[] = [];
   const conversations: ConversationRecord[] = [];
   const messages: MessageRecord[] = [];
+  const drafts: AiDraftRecord[] = [];
+  const kbDocuments: KbDocumentRecord[] = [];
+  const kbChunks: KbChunkRecord[] = [];
   let sequence = 0;
   let clock = Date.now();
 
@@ -61,7 +121,39 @@ export function createMemoryPrisma(): MemoryPrisma {
     __users: users,
     __conversations: conversations,
     __messages: messages,
+    __drafts: drafts,
+    __kbDocuments: kbDocuments,
+    __kbChunks: kbChunks,
     $queryRaw: async () => [{ extname: 'vector' }],
+    $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join(' ');
+      if (sql.includes('KbChunk') && sql.includes('embedding')) {
+        const vector = parseVectorLiteral(values[0]);
+        const chunkId = typeof values[1] === 'string' ? values[1] : null;
+        const chunk = kbChunks.find((row) => row.id === chunkId);
+        if (chunk && vector) {
+          chunk.embedding = vector;
+          return 1;
+        }
+      }
+      return 0;
+    },
+    searchSimilarChunks: (embedding: number[], topK: number) => {
+      return rankChunksByCosine(
+        embedding,
+        kbChunks.map((chunk) => ({
+          id: chunk.id,
+          documentId: chunk.documentId,
+          documentTitle:
+            kbDocuments.find((document) => document.id === chunk.documentId)?.title ??
+            'Knowledge base',
+          content: chunk.content,
+          chunkIndex: chunk.chunkIndex,
+          embedding: chunk.embedding,
+        })),
+        topK,
+      );
+    },
     user: {
       findUnique: async ({
         where,
@@ -312,6 +404,201 @@ export function createMemoryPrisma(): MemoryPrisma {
         return { count };
       },
     },
+    kbDocument: {
+      create: async ({
+        data,
+      }: {
+        data: { title: string; source?: string | null; content: string };
+      }): Promise<KbDocumentRecord> => {
+        const timestamp = now();
+        const document: KbDocumentRecord = {
+          id: nextId('kbdoc'),
+          title: data.title,
+          source: data.source ?? null,
+          content: data.content,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        kbDocuments.push(document);
+        return document;
+      },
+      findMany: async ({
+        orderBy,
+      }: {
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<KbDocumentRecord[]> => {
+        return sortByCreatedAt(kbDocuments, orderBy?.[0]?.createdAt ?? 'desc');
+      },
+      findUnique: async ({
+        where,
+      }: {
+        where: { id: string };
+      }): Promise<KbDocumentRecord | null> => {
+        return kbDocuments.find((document) => document.id === where.id) ?? null;
+      },
+      delete: async ({
+        where,
+      }: {
+        where: { id: string };
+      }): Promise<KbDocumentRecord> => {
+        const index = kbDocuments.findIndex((document) => document.id === where.id);
+        if (index === -1) {
+          throw notFoundError('KbDocument');
+        }
+        const [removed] = kbDocuments.splice(index, 1);
+        for (let chunkIndex = kbChunks.length - 1; chunkIndex >= 0; chunkIndex -= 1) {
+          if (kbChunks[chunkIndex]?.documentId === where.id) {
+            kbChunks.splice(chunkIndex, 1);
+          }
+        }
+        if (!removed) {
+          throw notFoundError('KbDocument');
+        }
+        return removed;
+      },
+    },
+    kbChunk: {
+      create: async ({
+        data,
+      }: {
+        data: { documentId: string; content: string; chunkIndex: number };
+      }): Promise<KbChunkRecord> => {
+        const chunk: KbChunkRecord = {
+          id: nextId('kbchunk'),
+          documentId: data.documentId,
+          content: data.content,
+          chunkIndex: data.chunkIndex,
+          embedding: null,
+          createdAt: now(),
+        };
+        kbChunks.push(chunk);
+        return chunk;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: { documentId?: string };
+        orderBy?: Array<{ chunkIndex?: 'asc' | 'desc' }>;
+      } = {}): Promise<KbChunkRecord[]> => {
+        let rows = kbChunks.filter((chunk) =>
+          where?.documentId ? chunk.documentId === where.documentId : true,
+        );
+        const direction = orderBy?.[0]?.chunkIndex ?? 'asc';
+        rows = [...rows].sort((left, right) =>
+          direction === 'asc'
+            ? left.chunkIndex - right.chunkIndex
+            : right.chunkIndex - left.chunkIndex,
+        );
+        return rows;
+      },
+    },
+    aiDraft: {
+      create: async ({
+        data,
+      }: {
+        data: {
+          conversationId: string;
+          triggerMessageId: string;
+          draftText: string;
+          citations: unknown;
+          grounded: boolean;
+          refusalReason?: string | null;
+          status?: AiDraftStatus;
+          finalText?: string | null;
+          latencyMs?: number | null;
+          tokenCost?: number | null;
+          confidence?: number | null;
+          needsHuman?: boolean;
+          generationMeta?: unknown;
+          editSummary?: unknown;
+        };
+      }): Promise<AiDraftRecord> => {
+        const draft: AiDraftRecord = {
+          id: nextId('draft'),
+          conversationId: data.conversationId,
+          triggerMessageId: data.triggerMessageId,
+          draftText: data.draftText,
+          citations: data.citations,
+          grounded: data.grounded,
+          refusalReason: data.refusalReason ?? null,
+          status: data.status ?? 'PENDING',
+          finalText: data.finalText ?? null,
+          latencyMs: data.latencyMs ?? null,
+          tokenCost: data.tokenCost ?? null,
+          confidence: data.confidence ?? null,
+          needsHuman: data.needsHuman ?? false,
+          generationMeta: data.generationMeta ?? null,
+          editSummary: data.editSummary ?? null,
+          reviewedById: null,
+          reviewedAt: null,
+          createdAt: now(),
+        };
+        drafts.push(draft);
+        return draft;
+      },
+      findUnique: async ({
+        where,
+      }: {
+        where: { id: string };
+      }): Promise<AiDraftRecord | null> => {
+        return drafts.find((draft) => draft.id === where.id) ?? null;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: { conversationId?: string; status?: AiDraftStatus };
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<AiDraftRecord[]> => {
+        let rows = drafts.filter((draft) => {
+          if (where?.conversationId && draft.conversationId !== where.conversationId) {
+            return false;
+          }
+          if (where?.status && draft.status !== where.status) {
+            return false;
+          }
+          return true;
+        });
+        const createdAtDir = orderBy?.[0]?.createdAt ?? 'desc';
+        rows = sortByCreatedAt(rows, createdAtDir);
+        return rows;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<AiDraftRecord>;
+      }): Promise<AiDraftRecord> => {
+        const draft = drafts.find((row) => row.id === where.id);
+        if (!draft) {
+          throw notFoundError('AiDraft');
+        }
+        Object.assign(draft, data);
+        return draft;
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where?: { conversationId?: string; status?: AiDraftStatus };
+        data: Partial<AiDraftRecord>;
+      }): Promise<{ count: number }> => {
+        let count = 0;
+        for (const draft of drafts) {
+          if (where?.conversationId && draft.conversationId !== where.conversationId) {
+            continue;
+          }
+          if (where?.status && draft.status !== where.status) {
+            continue;
+          }
+          Object.assign(draft, data);
+          count += 1;
+        }
+        return { count };
+      },
+    },
   };
 
   function createMessageRecord(data: {
@@ -504,6 +791,21 @@ function sortMessagesBy(
     }
     const idCompare = left.id.localeCompare(right.id);
     return idDir === 'asc' ? idCompare : -idCompare;
+  });
+}
+
+function sortByCreatedAt<T extends { createdAt: Date; id: string }>(
+  rows: T[],
+  direction: 'asc' | 'desc',
+): T[] {
+  return [...rows].sort((left, right) => {
+    const created = left.createdAt.getTime() - right.createdAt.getTime();
+    if (created !== 0) {
+      return direction === 'asc' ? created : -created;
+    }
+    return direction === 'asc'
+      ? left.id.localeCompare(right.id)
+      : right.id.localeCompare(left.id);
   });
 }
 
