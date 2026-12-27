@@ -2,7 +2,7 @@
 
 Real-time customer support inbox with human-approved AI replies and an evaluation tab.
 
-This repository is a learning-first pnpm TypeScript monorepo. Step 1 is the scaffold: apps, shared schemas, local Postgres with pgvector, tests, and CI. Core product logic is intentionally left for you to implement.
+This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API.
 
 Prisma ORM 7 is pinned so the project keeps `apps/api/prisma/schema.prisma`. pgvector is enabled there with `previewFeatures = ["postgresqlExtensions"]` and `extensions = [vector]`.
 
@@ -32,10 +32,14 @@ cp .env.example .env
 # 3. Start PostgreSQL with pgvector
 pnpm db:up
 
-# 4. Generate the Prisma client
+# 4. Generate the Prisma client and apply the schema
 pnpm --filter @resolveai/api prisma:generate
+pnpm --filter @resolveai/api exec prisma migrate deploy
 
-# 5. Run the API and web app together
+# 5. Seed a demo customer, agent, and conversation
+pnpm db:seed
+
+# 6. Run the API and web app together
 pnpm dev
 ```
 
@@ -43,6 +47,11 @@ Then open:
 
 - Web: [http://localhost:3000](http://localhost:3000)
 - API health: [http://localhost:4000/health](http://localhost:4000/health)
+
+Seeded demo accounts (password `ResolveAI-demo-1`):
+
+- Customer: `casey@resolveai.demo`
+- Agent: `alex@resolveai.demo`
 
 Stop the database with `pnpm db:down`.
 
@@ -57,14 +66,21 @@ Stop the database with `pnpm db:down`.
 | `pnpm test`      | Run API Vitest suite                         |
 | `pnpm db:up`     | Start local Postgres + pgvector              |
 | `pnpm db:down`   | Stop the local database                      |
+| `pnpm db:seed`   | Insert demo users and a sample conversation  |
 
-## What to implement next
+## API overview
 
-1. Add your first Prisma models in `apps/api/prisma/schema.prisma` and create a migration.
-2. Replace the starter `/health` response with a real database and pgvector check.
-3. Enable the skipped health test in `apps/api/src/routes/health.test.ts`.
-4. Build Customer Chat, Agent Inbox, and the Eval Tab on top of the shared Zod schemas.
-5. Record the first architecture decision in `ARCHITECTURE.md`.
+- `GET /health` — database `SELECT 1` plus pgvector extension check
+- `POST /api/auth/register` — create a customer account
+- `POST /api/auth/login` — exchange email and password for a JWT
+- `GET /api/auth/me` — current authenticated user
+- `POST /api/conversations` — customer creates a conversation
+- `GET /api/conversations` — cursor-paginated conversation list
+- `GET /api/conversations/:id` — conversation details and messages
+- `POST /api/conversations/:id/messages` — send a message, idempotent on `clientMessageId`
+- `PATCH /api/conversations/:id/status` — agent/admin status updates
+
+Send `Authorization: Bearer <token>` on authenticated routes.
 
 ## Environment variables
 
@@ -72,5 +88,8 @@ See `.env.example`:
 
 - `DATABASE_URL`
 - `PORT`
+- `JWT_SECRET`
 - `NEXT_PUBLIC_API_URL`
 - `GEMINI_API_KEY`
+
+Set `RUN_DB_TESTS=1` to enable the live `/health` database test. The default Vitest suite mocks Prisma and does not need Docker.

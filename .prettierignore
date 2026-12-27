@@ -4,3 +4,4 @@ dist
 coverage
 pnpm-lock.yaml
 apps/api/generated
+apps/api/src/generated

@@ -1,8 +1,13 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
-import { healthRouter } from './routes/health.js';
+import type { PrismaClient } from './generated/prisma/client.js';
+import { prisma } from './lib/prisma.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createAuthRouter } from './routes/auth.js';
+import { createConversationsRouter } from './routes/conversations.js';
+import { createHealthRouter } from './routes/health.js';
 
-export function createApp(): Express {
+export function createApp(db: PrismaClient = prisma): Express {
   const app = express();
 
   app.use(
@@ -11,7 +16,11 @@ export function createApp(): Express {
     }),
   );
   app.use(express.json());
-  app.use(healthRouter);
+  app.use(createHealthRouter(db));
+  app.use('/api/auth', createAuthRouter(db));
+  app.use('/api/conversations', createConversationsRouter(db));
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
