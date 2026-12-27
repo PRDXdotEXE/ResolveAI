@@ -25,21 +25,32 @@ import {
   loadConversationForUser,
   type AuthedUser,
 } from '../lib/conversations.js';
-import { isAppError } from '../lib/errors.js';
+import { AppError, isAppError } from '../lib/errors.js';
 import {
   listMessagesAfter,
   markMessagesRead,
   persistConversationMessage,
 } from '../lib/messages.js';
 import { parseWithSchema } from '../lib/validate.js';
-import { emitMessageNew, emitReadReceipt, type InboxServer } from './emit.js';
+import {
+  emitMessageNew,
+  emitReadReceipt,
+  type InboxServer,
+  type InboxSocketData,
+} from './emit.js';
 
 type InboxSocket = Socket<
   ClientToServerEvents,
   ServerToClientEvents,
   Record<string, never>,
-  { user: AuthedUser }
+  InboxSocketData
 >;
+
+export function safeAck<T>(ack: unknown, payload: T): void {
+  if (typeof ack === 'function') {
+    (ack as (response: T) => void)(payload);
+  }
+}
 
 export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
   io.use(async (socket, next) => {
@@ -58,6 +69,8 @@ export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
       }
 
       socket.data.user = user;
+      socket.data.token = token;
+      socket.data.typingConversations = new Set();
       next();
     } catch {
       next(new Error('Authentication required'));
@@ -66,6 +79,7 @@ export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
 
   io.on('connection', (socket) => {
     const user = socket.data.user;
+    socket.data.typingConversations ??= new Set();
     if (canAccessAgentsRoom(user.role)) {
       void socket.join(AGENTS_ROOM);
     }
@@ -97,6 +111,10 @@ export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
     socket.on('conversation:sync', (payload, ack) => {
       void handleConversationSync(db, socket, payload, ack);
     });
+
+    socket.on('disconnecting', () => {
+      void handleDisconnect(socket);
+    });
   });
 }
 
@@ -104,15 +122,17 @@ async function handleJoin(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: (response: ConversationJoinAck) => void,
+  ack?: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(ConversationJoinPayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
     await socket.join(conversationRoom(input.conversationId));
-    ack?.({ ok: true });
+    safeAck<ConversationJoinAck>(ack, { ok: true });
   } catch (error) {
-    ack?.({ ok: false, error: toSocketError(error) });
+    safeAck<ConversationJoinAck>(ack, { ok: false, error: toSocketError(error) });
+    disconnectIfUnauthorized(socket, error);
   }
 }
 
@@ -120,15 +140,18 @@ async function handleLeave(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: (response: ConversationLeaveAck) => void,
+  ack?: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(ConversationLeavePayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
+    await stopTypingInConversation(socket, input.conversationId);
     await socket.leave(conversationRoom(input.conversationId));
-    ack?.({ ok: true });
+    safeAck<ConversationLeaveAck>(ack, { ok: true });
   } catch (error) {
-    ack?.({ ok: false, error: toSocketError(error) });
+    safeAck<ConversationLeaveAck>(ack, { ok: false, error: toSocketError(error) });
+    disconnectIfUnauthorized(socket, error);
   }
 }
 
@@ -137,9 +160,10 @@ async function handleMessageSend(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: (response: MessageSendAck) => void,
+  ack?: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(MessageSendPayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
     const result = await persistConversationMessage(
@@ -156,9 +180,10 @@ async function handleMessageSend(
       emitMessageNew(io, result.message, result.senderRole);
     }
 
-    ack?.({ ok: true, message: result.message });
+    safeAck<MessageSendAck>(ack, { ok: true, message: result.message });
   } catch (error) {
-    ack?.({ ok: false, error: toSocketError(error) });
+    safeAck<MessageSendAck>(ack, { ok: false, error: toSocketError(error) });
+    disconnectIfUnauthorized(socket, error);
   }
 }
 
@@ -169,14 +194,21 @@ async function handleTyping(
   payload: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(TypingPayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
+    if (event === 'typing:start') {
+      socket.data.typingConversations.add(input.conversationId);
+    } else {
+      socket.data.typingConversations.delete(input.conversationId);
+    }
     socket.to(conversationRoom(input.conversationId)).emit(event, {
       conversationId: input.conversationId,
       userId: socket.data.user.id,
       name: socket.data.user.name,
     });
-  } catch {
+  } catch (error) {
+    disconnectIfUnauthorized(socket, error);
     // Typing is fire-and-forget; unauthorized events are dropped.
   }
 }
@@ -186,9 +218,10 @@ async function handleMessagesRead(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: (response: MessagesReadAck) => void,
+  ack?: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(MessagesReadPayloadSchema, payload);
     const receipt = await markMessagesRead(
       db,
@@ -197,9 +230,10 @@ async function handleMessagesRead(
       input.upToMessageId,
     );
     emitReadReceipt(io, receipt);
-    ack?.({ ok: true, receipt });
+    safeAck<MessagesReadAck>(ack, { ok: true, receipt });
   } catch (error) {
-    ack?.({ ok: false, error: toSocketError(error) });
+    safeAck<MessagesReadAck>(ack, { ok: false, error: toSocketError(error) });
+    disconnectIfUnauthorized(socket, error);
   }
 }
 
@@ -207,9 +241,10 @@ async function handleConversationSync(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: (response: ConversationSyncAck) => void,
+  ack?: unknown,
 ): Promise<void> {
   try {
+    await refreshSocketUser(db, socket);
     const input = parseWithSchema(ConversationSyncPayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
     const messages = await listMessagesAfter(
@@ -217,10 +252,102 @@ async function handleConversationSync(
       input.conversationId,
       input.lastSeenMessageId,
     );
-    ack?.({ ok: true, messages });
+    safeAck<ConversationSyncAck>(ack, { ok: true, messages });
   } catch (error) {
-    ack?.({ ok: false, error: toSocketError(error) });
+    safeAck<ConversationSyncAck>(ack, { ok: false, error: toSocketError(error) });
+    disconnectIfUnauthorized(socket, error);
   }
+}
+
+async function handleDisconnect(socket: InboxSocket): Promise<void> {
+  await stopAllTyping(socket);
+}
+
+async function refreshSocketUser(
+  db: PrismaClient,
+  socket: InboxSocket,
+): Promise<AuthedUser> {
+  try {
+    const payload = verifyAuthToken(socket.data.token);
+    const user = await db.user.findUnique({ where: { id: payload.sub } });
+    if (!user) {
+      throw unauthorizedError();
+    }
+
+    const previousRole = socket.data.user.role;
+    socket.data.user = user;
+
+    if (canAccessAgentsRoom(previousRole) && !canAccessAgentsRoom(user.role)) {
+      await socket.leave(AGENTS_ROOM);
+      await leaveUnauthorizedConversationRooms(db, socket, user);
+    } else if (!canAccessAgentsRoom(previousRole) && canAccessAgentsRoom(user.role)) {
+      await socket.join(AGENTS_ROOM);
+    }
+
+    return user;
+  } catch (error) {
+    if (isAppError(error) && error.status === 401) {
+      throw error;
+    }
+    throw unauthorizedError();
+  }
+}
+
+async function leaveUnauthorizedConversationRooms(
+  db: PrismaClient,
+  socket: InboxSocket,
+  user: AuthedUser,
+): Promise<void> {
+  for (const room of socket.rooms) {
+    if (!room.startsWith('conv:')) {
+      continue;
+    }
+    const conversationId = room.slice('conv:'.length);
+    const conversation = await db.conversation.findUnique({
+      where: { id: conversationId },
+    });
+    if (!conversation || conversation.customerId !== user.id) {
+      await stopTypingInConversation(socket, conversationId);
+      await socket.leave(room);
+    }
+  }
+}
+
+async function stopTypingInConversation(
+  socket: InboxSocket,
+  conversationId: string,
+): Promise<void> {
+  if (!socket.data.typingConversations.has(conversationId)) {
+    return;
+  }
+  socket.data.typingConversations.delete(conversationId);
+  emitTypingStop(socket, conversationId);
+}
+
+async function stopAllTyping(socket: InboxSocket): Promise<void> {
+  const conversationIds = [...socket.data.typingConversations];
+  socket.data.typingConversations.clear();
+  for (const conversationId of conversationIds) {
+    emitTypingStop(socket, conversationId);
+  }
+}
+
+function emitTypingStop(socket: InboxSocket, conversationId: string): void {
+  socket.to(conversationRoom(conversationId)).emit('typing:stop', {
+    conversationId,
+    userId: socket.data.user.id,
+    name: socket.data.user.name,
+  });
+}
+
+function disconnectIfUnauthorized(socket: InboxSocket, error: unknown): void {
+  if (isAppError(error) && error.status === 401) {
+    socket.disconnect(true);
+  }
+}
+
+function unauthorizedError(): AppError {
+  return new AppError(401, 'UNAUTHORIZED', 'Authentication required');
 }
 
 function extractSocketToken(socket: Socket): string | null {

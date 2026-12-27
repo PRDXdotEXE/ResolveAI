@@ -38,10 +38,21 @@ A monorepo keeps schema changes and API work in one pull request, at the cost of
 Customers, agents, and admins share conversation endpoints, but they must not see or mutate the same data. Chat clients also retry sends, so a duplicated `POST` cannot create two copies of the same customer or agent message.
 
 **Decision**
-Passwords are hashed with bcryptjs. Successful register and login return a JWT signed with `JWT_SECRET`. `requireAuth` verifies the token and loads the user from the database; `requireRole(...roles)` then enforces server-side RBAC. Customers can only list and open their own conversations. Agents and admins can list every conversation and are the only roles allowed to `PATCH /api/conversations/:id/status`. Message writes carry a client-generated `clientMessageId`. The unique index on `(conversationId, clientMessageId)` makes a retry return the original row instead of inserting a duplicate.
+Passwords are hashed with bcryptjs. Successful register and login return a JWT signed with `JWT_SECRET`. `requireAuth` verifies the token and loads the user from the database; `requireRole(...roles)` then enforces server-side RBAC. Customers can only list and open their own conversations. Agents and admins can list every conversation and are the only roles allowed to `PATCH /api/conversations/:id/status`. Message writes carry a client-generated `clientMessageId`. The unique index on `(conversationId, senderId, clientMessageId)` makes a same-sender retry return the original row instead of inserting a duplicate, while still allowing two participants to reuse the same client key.
 
 **Trade-offs**
-JWTs keep the API stateless and easy to test, but logout and role changes stay valid until the token expires unless the server reloads the user on each request, which `requireAuth` does for identity while still trusting the signed role until expiry only as a hint. Server-side RBAC is the source of truth; hiding buttons in the UI is not enough. The idempotency key is simple and works over plain HTTP retries, but clients must generate a stable `clientMessageId` per send attempt. A later Socket.IO path should reuse the same uniqueness rule so REST retries and live sends cannot diverge.
+JWTs keep the API stateless and easy to test, but logout and role changes stay valid until the token expires unless the server reloads the user on each request, which `requireAuth` does for identity while still trusting the signed role until expiry only as a hint. Server-side RBAC is the source of truth; hiding buttons in the UI is not enough. The idempotency key is simple and works over plain HTTP retries, but clients must generate a stable `clientMessageId` per send attempt. The Socket.IO path reuses the same uniqueness rule so REST retries and live sends cannot diverge.
+
+### Entry #3 — Re-check socket identity, keyset pagination, and boundary validation
+
+**Problem**
+A live inbox socket can outlast the handshake: tokens expire, users disappear, and roles change. Conversation lists also mix status filters with Prisma cursor pagination, and HTTP/Socket.IO boundaries were accepting values that Postgres or bcrypt cannot store or compare safely.
+
+**Decision**
+Every privileged Socket.IO event re-verifies the handshake token and reloads the current user, matching `requireAuth`. Pagination uses an explicit `(createdAt, id)` keyset after the cursor row is proven to exist and sit inside the caller’s scope. Shared Zod schemas reject NUL bytes and passwords longer than 72 UTF-8 bytes, registration maps unique-email races to `409`, and the Express error boundary maps oversized bodies and malformed URIs to `413`/`400`. `JWT_SECRET` is required at boot and before a register insert.
+
+**Trade-offs**
+Per-event user reloads add a database read to each socket action, which is the same cost REST already pays and keeps RBAC honest after a demotion. Keyset pagination is more verbose than Prisma `cursor` + `skip`, but it keeps filtered pages stable when the cursor row later changes status.
 
 ### Entry #3 — JWT WebSocket handshake auth, room RBAC, and lastSeenMessageId recovery
 

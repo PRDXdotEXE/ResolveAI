@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { io as ioClient, type Socket } from 'socket.io-client';
 import {
@@ -262,6 +263,195 @@ describe('Socket.IO inbox', () => {
     ).toEqual(['sync-2', 'sync-3']);
   });
 
+  it('does not crash when a Socket.IO ack is not a function', async () => {
+    const customer = await registerCustomer('casey@example.com');
+    const conversation = await createConversation(customer.token, 'Need help', {
+      body: 'First',
+      clientMessageId: 'ack-1',
+    });
+    await connectAuthed(customer.token);
+    const serverSocket = [...realtime.io.sockets.sockets.values()][0];
+    expect(serverSocket).toBeTruthy();
+
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => {
+      rejections.push(reason);
+    };
+    process.on('unhandledRejection', onRejection);
+
+    try {
+      const firstMessageId = db.__messages[0]?.id;
+      invokeHandler(
+        serverSocket,
+        'conversation:join',
+        {
+          conversationId: conversation.id,
+        },
+        'not-a-function',
+      );
+      invokeHandler(
+        serverSocket,
+        'message:send',
+        {
+          conversationId: conversation.id,
+          body: 'Still works',
+          clientMessageId: 'ack-2',
+        },
+        { bad: true },
+      );
+      invokeHandler(
+        serverSocket,
+        'messages:read',
+        {
+          conversationId: conversation.id,
+          upToMessageId: firstMessageId,
+        },
+        12,
+      );
+      invokeHandler(
+        serverSocket,
+        'conversation:sync',
+        {
+          conversationId: conversation.id,
+          lastSeenMessageId: firstMessageId,
+        },
+        'nope',
+      );
+      invokeHandler(
+        serverSocket,
+        'conversation:leave',
+        {
+          conversationId: conversation.id,
+        },
+        true,
+      );
+      await delay(80);
+      expect(rejections).toEqual([]);
+      expect(realtime.httpServer.listening).toBe(true);
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+  });
+
+  it('re-verifies socket auth on conversation events', async () => {
+    const customer = await registerCustomer('owner@example.com');
+    const other = await registerCustomer('other@example.com');
+    const conversation = await createConversation(other.token, 'Private');
+    const socket = await connectAuthed(customer.token);
+    const serverSocket = [...realtime.io.sockets.sockets.values()][0];
+    expect(serverSocket).toBeTruthy();
+
+    serverSocket!.data.token = jwt.sign(
+      {
+        sub: customer.userId,
+        email: 'owner@example.com',
+        role: 'CUSTOMER',
+        exp: Math.floor(Date.now() / 1000) - 30,
+      },
+      process.env.JWT_SECRET ?? 'test-jwt-secret',
+    );
+
+    const expiredAck = await emitAck(socket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    expect(expiredAck).toMatchObject({
+      ok: false,
+      error: { code: 'UNAUTHORIZED' },
+    });
+    await waitForDisconnect(socket);
+  });
+
+  it('disconnects a socket when the authenticated user is deleted', async () => {
+    const customer = await registerCustomer('casey@example.com');
+    const conversation = await createConversation(customer.token, 'Need help');
+    const socket = await connectAuthed(customer.token);
+
+    db.__users.splice(
+      db.__users.findIndex((user) => user.id === customer.userId),
+      1,
+    );
+
+    const ack = await emitAck(socket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    expect(ack).toMatchObject({
+      ok: false,
+      error: { code: 'UNAUTHORIZED' },
+    });
+    await waitForDisconnect(socket);
+  });
+
+  it('enforces current CUSTOMER RBAC after an agent is demoted', async () => {
+    const owner = await registerCustomer('owner@example.com');
+    const agent = await createAgentAndLogin();
+    const conversation = await createConversation(owner.token, 'Private');
+    const agentSocket = await connectAuthed(agent.token);
+
+    const allowed = await emitAck(agentSocket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    expect(allowed).toEqual({ ok: true });
+
+    const agentUser = db.__users.find((user) => user.id === agent.userId);
+    expect(agentUser).toBeTruthy();
+    agentUser!.role = 'CUSTOMER';
+
+    const denied = await emitAck(agentSocket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    expect(denied).toEqual({
+      ok: false,
+      error: {
+        code: 'FORBIDDEN',
+        message: 'You do not have access to this conversation',
+      },
+    });
+    expect(agentSocket.connected).toBe(true);
+  });
+
+  it('emits typing:stop when a typing socket disconnects or leaves', async () => {
+    const customer = await registerCustomer('casey@example.com');
+    const agent = await createAgentAndLogin();
+    const conversation = await createConversation(customer.token, 'Need help');
+
+    const customerSocket = await connectAuthed(customer.token);
+    const agentSocket = await connectAuthed(agent.token);
+    await emitAck(customerSocket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    await emitAck(agentSocket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+
+    const typingStart = waitForEvent(agentSocket, 'typing:start');
+    customerSocket.emit('typing:start', { conversationId: conversation.id });
+    await typingStart;
+
+    const disconnectStop = waitForEvent(agentSocket, 'typing:stop');
+    customerSocket.disconnect();
+    expect(TypingEventSchema.parse(await disconnectStop)).toMatchObject({
+      conversationId: conversation.id,
+      userId: customer.userId,
+    });
+
+    const rejoined = await connectAuthed(customer.token);
+    await emitAck(rejoined, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+    const restart = waitForEvent(agentSocket, 'typing:start');
+    rejoined.emit('typing:start', { conversationId: conversation.id });
+    await restart;
+
+    const leaveStop = waitForEvent(agentSocket, 'typing:stop');
+    await emitAck(rejoined, 'conversation:leave', {
+      conversationId: conversation.id,
+    });
+    expect(TypingEventSchema.parse(await leaveStop)).toMatchObject({
+      conversationId: conversation.id,
+      userId: customer.userId,
+    });
+  });
+
   async function registerCustomer(
     email: string,
   ): Promise<{ token: string; userId: string }> {
@@ -425,4 +615,38 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function waitForDisconnect(socket: TestSocket): Promise<void> {
+  if (!socket.connected) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Timed out waiting for disconnect')),
+      4000,
+    );
+    socket.once('disconnect', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+function invokeHandler(
+  serverSocket: unknown,
+  event: string,
+  payload: unknown,
+  ack: unknown,
+): void {
+  const listeners = (
+    serverSocket as
+      | { listeners?: (eventName: string) => Array<(...args: unknown[]) => void> }
+      | undefined
+  )?.listeners?.(event);
+  const listener = listeners?.[0];
+  if (!listener) {
+    throw new Error(`Missing server listener for ${event}`);
+  }
+  listener(payload, ack);
 }

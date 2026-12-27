@@ -12,12 +12,16 @@ export type AuthTokenPayload = {
   role: UserRole;
 };
 
-function getJwtSecret(): string {
+export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new AppError(500, 'INTERNAL_ERROR', 'JWT_SECRET is not configured');
   }
   return secret;
+}
+
+export function assertJwtSecretConfigured(): void {
+  getJwtSecret();
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -38,7 +42,11 @@ export function signAuthToken(payload: AuthTokenPayload): string {
 export function verifyAuthToken(token: string): AuthTokenPayload {
   try {
     const decoded = jwt.verify(token, getJwtSecret());
-    if (typeof decoded === 'string' || !decoded.sub || typeof decoded.sub !== 'string') {
+    if (
+      typeof decoded === 'string' ||
+      !decoded.sub ||
+      typeof decoded.sub !== 'string'
+    ) {
       throw new AppError(401, 'UNAUTHORIZED', 'Invalid authentication token');
     }
 

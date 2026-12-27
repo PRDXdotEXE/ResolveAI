@@ -44,8 +44,9 @@ export async function persistConversationMessage(
 ): Promise<CreatedMessageResult> {
   const existing = await db.message.findUnique({
     where: {
-      conversationId_clientMessageId: {
+      conversationId_senderId_clientMessageId: {
         conversationId,
+        senderId: user.id,
         clientMessageId: input.clientMessageId,
       },
     },
@@ -83,8 +84,9 @@ export async function persistConversationMessage(
     if (isUniqueConstraintError(error)) {
       const raced = await db.message.findUnique({
         where: {
-          conversationId_clientMessageId: {
+          conversationId_senderId_clientMessageId: {
             conversationId,
+            senderId: user.id,
             clientMessageId: input.clientMessageId,
           },
         },

@@ -13,11 +13,17 @@ import {
   type AuthedUser,
 } from '../lib/conversations.js';
 
+export type InboxSocketData = {
+  user: AuthedUser;
+  token: string;
+  typingConversations: Set<string>;
+};
+
 export type InboxServer = Server<
   ClientToServerEvents,
   ServerToClientEvents,
   Record<string, never>,
-  { user: AuthedUser }
+  InboxSocketData
 >;
 
 export function emitMessageNew(

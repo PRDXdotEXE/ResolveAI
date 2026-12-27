@@ -164,21 +164,15 @@ export function createMemoryPrisma(): MemoryPrisma {
         cursor,
         skip,
       }: {
-        where?: { customerId?: string; status?: ConversationStatus };
+        where?: ConversationWhere;
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
         take?: number;
         cursor?: { id: string };
         skip?: number;
       }): Promise<ConversationRecord[]> => {
-        let rows = conversations.filter((conversation) => {
-          if (where?.customerId && conversation.customerId !== where.customerId) {
-            return false;
-          }
-          if (where?.status && conversation.status !== where.status) {
-            return false;
-          }
-          return true;
-        });
+        let rows = conversations.filter((conversation) =>
+          matchesConversation(conversation, where),
+        );
 
         rows = sortConversations(rows, orderBy);
         rows = applyCursor(rows, cursor?.id, skip);
@@ -217,8 +211,9 @@ export function createMemoryPrisma(): MemoryPrisma {
       }: {
         where: {
           id?: string;
-          conversationId_clientMessageId?: {
+          conversationId_senderId_clientMessageId?: {
             conversationId: string;
+            senderId: string;
             clientMessageId: string;
           };
         };
@@ -226,12 +221,13 @@ export function createMemoryPrisma(): MemoryPrisma {
         if (where.id) {
           return messages.find((message) => message.id === where.id) ?? null;
         }
-        const compound = where.conversationId_clientMessageId;
+        const compound = where.conversationId_senderId_clientMessageId;
         if (compound) {
           return (
             messages.find(
               (message) =>
                 message.conversationId === compound.conversationId &&
+                message.senderId === compound.senderId &&
                 message.clientMessageId === compound.clientMessageId,
             ) ?? null
           );
@@ -245,21 +241,13 @@ export function createMemoryPrisma(): MemoryPrisma {
         cursor,
         skip,
       }: {
-        where?: { conversationId?: string };
+        where?: MessageWhere;
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
         take?: number;
         cursor?: { id: string };
         skip?: number;
       }): Promise<MessageRecord[]> => {
-        let rows = messages.filter((message) => {
-          if (
-            where?.conversationId &&
-            message.conversationId !== where.conversationId
-          ) {
-            return false;
-          }
-          return true;
-        });
+        let rows = messages.filter((message) => matchesMessage(message, where));
         rows = sortMessagesBy(rows, orderBy);
         rows = applyCursor(rows, cursor?.id, skip);
         return typeof take === 'number' ? rows.slice(0, take) : rows;
@@ -335,10 +323,11 @@ export function createMemoryPrisma(): MemoryPrisma {
     const duplicate = messages.find(
       (message) =>
         message.conversationId === data.conversationId &&
+        message.senderId === data.senderId &&
         message.clientMessageId === data.clientMessageId,
     );
     if (duplicate) {
-      throw uniqueError('Message.conversationId_clientMessageId');
+      throw uniqueError('Message.conversationId_senderId_clientMessageId');
     }
 
     const message: MessageRecord = {
@@ -355,6 +344,125 @@ export function createMemoryPrisma(): MemoryPrisma {
   }
 
   return db as unknown as MemoryPrisma;
+}
+
+type StringFilter = string | { lt?: string; gt?: string; lte?: string; gte?: string };
+type DateFilter = Date | { lt?: Date; gt?: Date; lte?: Date; gte?: Date };
+
+type ConversationWhere = {
+  customerId?: string;
+  status?: ConversationStatus;
+  id?: StringFilter;
+  createdAt?: DateFilter;
+  AND?: ConversationWhere | ConversationWhere[];
+  OR?: ConversationWhere[];
+};
+
+type MessageWhere = {
+  conversationId?: string;
+  senderId?: string;
+  id?: StringFilter;
+  createdAt?: DateFilter;
+  AND?: MessageWhere | MessageWhere[];
+  OR?: MessageWhere[];
+};
+
+function matchesConversation(
+  row: ConversationRecord,
+  where?: ConversationWhere,
+): boolean {
+  if (!where) {
+    return true;
+  }
+  if (where.AND) {
+    const clauses = Array.isArray(where.AND) ? where.AND : [where.AND];
+    if (!clauses.every((clause) => matchesConversation(row, clause))) {
+      return false;
+    }
+  }
+  if (where.OR && !where.OR.some((clause) => matchesConversation(row, clause))) {
+    return false;
+  }
+  if (where.customerId && row.customerId !== where.customerId) {
+    return false;
+  }
+  if (where.status && row.status !== where.status) {
+    return false;
+  }
+  if (where.id !== undefined && !matchesString(row.id, where.id)) {
+    return false;
+  }
+  if (where.createdAt !== undefined && !matchesDate(row.createdAt, where.createdAt)) {
+    return false;
+  }
+  return true;
+}
+
+function matchesMessage(row: MessageRecord, where?: MessageWhere): boolean {
+  if (!where) {
+    return true;
+  }
+  if (where.AND) {
+    const clauses = Array.isArray(where.AND) ? where.AND : [where.AND];
+    if (!clauses.every((clause) => matchesMessage(row, clause))) {
+      return false;
+    }
+  }
+  if (where.OR && !where.OR.some((clause) => matchesMessage(row, clause))) {
+    return false;
+  }
+  if (where.conversationId && row.conversationId !== where.conversationId) {
+    return false;
+  }
+  if (where.senderId && row.senderId !== where.senderId) {
+    return false;
+  }
+  if (where.id !== undefined && !matchesString(row.id, where.id)) {
+    return false;
+  }
+  if (where.createdAt !== undefined && !matchesDate(row.createdAt, where.createdAt)) {
+    return false;
+  }
+  return true;
+}
+
+function matchesString(value: string, filter: StringFilter): boolean {
+  if (typeof filter === 'string') {
+    return value === filter;
+  }
+  if (filter.lt !== undefined && !(value < filter.lt)) {
+    return false;
+  }
+  if (filter.gt !== undefined && !(value > filter.gt)) {
+    return false;
+  }
+  if (filter.lte !== undefined && !(value <= filter.lte)) {
+    return false;
+  }
+  if (filter.gte !== undefined && !(value >= filter.gte)) {
+    return false;
+  }
+  return true;
+}
+
+function matchesDate(value: Date, filter: DateFilter): boolean {
+  if (filter instanceof Date) {
+    return value.getTime() === filter.getTime();
+  }
+  const time = value.getTime();
+  if (filter.lt !== undefined && !(time < filter.lt.getTime())) {
+    return false;
+  }
+  if (filter.gt !== undefined && !(time > filter.gt.getTime())) {
+    return false;
+  }
+  if (filter.lte !== undefined && !(time <= filter.lte.getTime())) {
+    return false;
+  }
+  if (filter.gte !== undefined && !(time >= filter.gte.getTime())) {
+    return false;
+  }
+  return true;
 }
 
 function sortConversations(
