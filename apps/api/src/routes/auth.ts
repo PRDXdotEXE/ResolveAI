@@ -6,8 +6,14 @@ import {
   RegisterRequestSchema,
 } from '@resolveai/shared';
 import type { PrismaClient } from '../generated/prisma/client.js';
-import { hashPassword, signAuthToken, verifyPassword } from '../lib/auth.js';
+import {
+  assertJwtSecretConfigured,
+  hashPassword,
+  signAuthToken,
+  verifyPassword,
+} from '../lib/auth.js';
 import { AppError } from '../lib/errors.js';
+import { isUniqueConstraintError } from '../lib/messages.js';
 import { serializeUser } from '../lib/serialize.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
@@ -19,20 +25,37 @@ export function createAuthRouter(db: PrismaClient): ExpressRouter {
   authRouter.post('/register', async (req, res, next) => {
     try {
       const input = parseWithSchema(RegisterRequestSchema, req.body);
+      assertJwtSecretConfigured();
       const email = input.email.toLowerCase();
       const existing = await db.user.findUnique({ where: { email } });
       if (existing) {
-        throw new AppError(409, 'CONFLICT', 'An account with that email already exists');
+        throw new AppError(
+          409,
+          'CONFLICT',
+          'An account with that email already exists',
+        );
       }
 
-      const user = await db.user.create({
-        data: {
-          email,
-          name: input.name,
-          passwordHash: await hashPassword(input.password),
-          role: 'CUSTOMER',
-        },
-      });
+      let user: Awaited<ReturnType<PrismaClient['user']['create']>>;
+      try {
+        user = await db.user.create({
+          data: {
+            email,
+            name: input.name,
+            passwordHash: await hashPassword(input.password),
+            role: 'CUSTOMER',
+          },
+        });
+      } catch (error) {
+        if (isUniqueConstraintError(error)) {
+          throw new AppError(
+            409,
+            'CONFLICT',
+            'An account with that email already exists',
+          );
+        }
+        throw error;
+      }
 
       const body = AuthResponseSchema.parse({
         token: signAuthToken({

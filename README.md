@@ -77,7 +77,7 @@ Stop the database with `pnpm db:down`.
 - `POST /api/conversations` — customer creates a conversation
 - `GET /api/conversations` — cursor-paginated conversation list
 - `GET /api/conversations/:id` — conversation details and messages (`after` returns messages created after that message id)
-- `POST /api/conversations/:id/messages` — send a message, idempotent on `clientMessageId`
+- `POST /api/conversations/:id/messages` — send a message, idempotent on `(sender, clientMessageId)`
 - `PATCH /api/conversations/:id/status` — agent/admin status updates
 
 Send `Authorization: Bearer <token>` on authenticated routes.

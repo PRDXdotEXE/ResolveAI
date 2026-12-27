@@ -1,5 +1,35 @@
 import { z } from 'zod';
 
+const NUL_BYTE = '\u0000';
+const MAX_PASSWORD_BYTES = 72;
+
+function utf8ByteLength(value: string): number {
+  const Encoder = (
+    globalThis as typeof globalThis & {
+      TextEncoder: new () => { encode(input: string): { length: number } };
+    }
+  ).TextEncoder;
+  return new Encoder().encode(value).length;
+}
+
+function hasNoNulBytes(value: string): boolean {
+  return !value.includes(NUL_BYTE);
+}
+
+function userFacingString() {
+  return z.string().refine(hasNoNulBytes, {
+    message: 'Must not contain null bytes',
+  });
+}
+
+function passwordString(minLength: number) {
+  return userFacingString()
+    .min(minLength)
+    .refine((value) => utf8ByteLength(value) <= MAX_PASSWORD_BYTES, {
+      message: `Password must be at most ${MAX_PASSWORD_BYTES} UTF-8 bytes`,
+    });
+}
+
 /** Health payload returned by GET /health. */
 export const HealthOkResponseSchema = z.object({
   status: z.literal('ok'),
@@ -35,15 +65,15 @@ export const PublicUserSchema = z.object({
 export type PublicUser = z.infer<typeof PublicUserSchema>;
 
 export const RegisterRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8).max(128),
-  name: z.string().trim().min(1).max(100),
+  email: userFacingString().email(),
+  password: passwordString(8),
+  name: userFacingString().trim().min(1).max(100),
 });
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
 
 export const LoginRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1).max(128),
+  email: userFacingString().email(),
+  password: passwordString(1),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
@@ -59,7 +89,7 @@ export const MeResponseSchema = z.object({
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
 export const PaginationQuerySchema = z.object({
-  cursor: z.string().min(1).optional(),
+  cursor: userFacingString().trim().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
@@ -95,13 +125,13 @@ export const MessageSchema = z.object({
 export type Message = z.infer<typeof MessageSchema>;
 
 export const CreateMessageRequestSchema = z.object({
-  body: z.string().trim().min(1).max(10_000),
-  clientMessageId: z.string().trim().min(1).max(100),
+  body: userFacingString().trim().min(1).max(10_000),
+  clientMessageId: userFacingString().trim().min(1).max(100),
 });
 export type CreateMessageRequest = z.infer<typeof CreateMessageRequestSchema>;
 
 export const CreateConversationRequestSchema = z.object({
-  subject: z.string().trim().min(1).max(200),
+  subject: userFacingString().trim().min(1).max(200),
   initialMessage: CreateMessageRequestSchema.optional(),
 });
 export type CreateConversationRequest = z.infer<typeof CreateConversationRequestSchema>;
@@ -118,7 +148,7 @@ export const ConversationListResponseSchema = z.object({
 export type ConversationListResponse = z.infer<typeof ConversationListResponseSchema>;
 
 export const ConversationDetailQuerySchema = PaginationQuerySchema.extend({
-  after: z.string().trim().min(1).optional(),
+  after: userFacingString().trim().min(1).optional(),
 });
 export type ConversationDetailQuery = z.infer<typeof ConversationDetailQuerySchema>;
 

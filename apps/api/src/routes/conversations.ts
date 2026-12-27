@@ -89,11 +89,14 @@ export function createConversationsRouter(
         ...(query.status ? { status: query.status } : {}),
       };
 
+      const cursorFilter = query.cursor
+        ? await conversationCursorFilter(db, user, query.cursor)
+        : undefined;
+
       const rows = await db.conversation.findMany({
-        where,
+        where: cursorFilter ? { AND: [where, cursorFilter] } : where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: query.limit + 1,
-        ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       });
 
       const hasMore = rows.length > query.limit;
@@ -131,11 +134,16 @@ export function createConversationsRouter(
         return;
       }
 
+      const cursorFilter = query.cursor
+        ? await messageCursorFilter(db, conversation.id, query.cursor)
+        : undefined;
+
       const rows = await db.message.findMany({
-        where: { conversationId: conversation.id },
+        where: cursorFilter
+          ? { AND: [{ conversationId: conversation.id }, cursorFilter] }
+          : { conversationId: conversation.id },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: query.limit + 1,
-        ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       });
 
       const hasMore = rows.length > query.limit;
@@ -223,4 +231,47 @@ function mapPrismaCursorError(error: unknown): unknown {
     return new AppError(400, 'VALIDATION_ERROR', 'Invalid pagination cursor');
   }
   return error;
+}
+
+function invalidCursorError(): AppError {
+  return new AppError(400, 'VALIDATION_ERROR', 'Invalid pagination cursor');
+}
+
+async function conversationCursorFilter(
+  db: PrismaClient,
+  user: AuthedUser,
+  cursor: string,
+) {
+  const cursorRow = await db.conversation.findUnique({ where: { id: cursor } });
+  if (!cursorRow) {
+    throw invalidCursorError();
+  }
+  if (user.role === 'CUSTOMER' && cursorRow.customerId !== user.id) {
+    throw invalidCursorError();
+  }
+
+  return {
+    OR: [
+      { createdAt: { lt: cursorRow.createdAt } },
+      { createdAt: cursorRow.createdAt, id: { lt: cursorRow.id } },
+    ],
+  };
+}
+
+async function messageCursorFilter(
+  db: PrismaClient,
+  conversationId: string,
+  cursor: string,
+) {
+  const cursorRow = await db.message.findUnique({ where: { id: cursor } });
+  if (!cursorRow || cursorRow.conversationId !== conversationId) {
+    throw invalidCursorError();
+  }
+
+  return {
+    OR: [
+      { createdAt: { gt: cursorRow.createdAt } },
+      { createdAt: cursorRow.createdAt, id: { gt: cursorRow.id } },
+    ],
+  };
 }

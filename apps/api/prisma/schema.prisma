@@ -76,7 +76,7 @@ model Message {
   createdAt       DateTime     @default(now())
   triggeredDrafts AiDraft[]
 
-  @@unique([conversationId, clientMessageId])
+  @@unique([conversationId, senderId, clientMessageId])
   @@index([conversationId, createdAt])
 }
 

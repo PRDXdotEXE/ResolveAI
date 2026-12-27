@@ -1,6 +1,16 @@
 import { z } from 'zod';
 import { CreateMessageRequestSchema, MessageSchema } from './schemas.js';
 
+function socketIdString() {
+  return z
+    .string()
+    .refine((value) => !value.includes('\u0000'), {
+      message: 'Must not contain null bytes',
+    })
+    .trim()
+    .min(1);
+}
+
 export const SOCKET_EVENTS = {
   conversationJoin: 'conversation:join',
   conversationLeave: 'conversation:leave',
@@ -20,7 +30,7 @@ export const SocketErrorSchema = z.object({
 export type SocketError = z.infer<typeof SocketErrorSchema>;
 
 export const ConversationJoinPayloadSchema = z.object({
-  conversationId: z.string().trim().min(1),
+  conversationId: socketIdString(),
 });
 export type ConversationJoinPayload = z.infer<typeof ConversationJoinPayloadSchema>;
 
@@ -28,7 +38,7 @@ export const ConversationLeavePayloadSchema = ConversationJoinPayloadSchema;
 export type ConversationLeavePayload = ConversationJoinPayload;
 
 export const MessageSendPayloadSchema = CreateMessageRequestSchema.extend({
-  conversationId: z.string().trim().min(1),
+  conversationId: socketIdString(),
 });
 export type MessageSendPayload = z.infer<typeof MessageSendPayloadSchema>;
 
@@ -38,7 +48,7 @@ export const MessageNewEventSchema = z.object({
 export type MessageNewEvent = z.infer<typeof MessageNewEventSchema>;
 
 export const TypingPayloadSchema = z.object({
-  conversationId: z.string().trim().min(1),
+  conversationId: socketIdString(),
 });
 export type TypingPayload = z.infer<typeof TypingPayloadSchema>;
 
@@ -50,8 +60,8 @@ export const TypingEventSchema = z.object({
 export type TypingEvent = z.infer<typeof TypingEventSchema>;
 
 export const MessagesReadPayloadSchema = z.object({
-  conversationId: z.string().trim().min(1),
-  upToMessageId: z.string().trim().min(1),
+  conversationId: socketIdString(),
+  upToMessageId: socketIdString(),
 });
 export type MessagesReadPayload = z.infer<typeof MessagesReadPayloadSchema>;
 
@@ -65,8 +75,8 @@ export const MessagesReadReceiptSchema = z.object({
 export type MessagesReadReceipt = z.infer<typeof MessagesReadReceiptSchema>;
 
 export const ConversationSyncPayloadSchema = z.object({
-  conversationId: z.string().trim().min(1),
-  lastSeenMessageId: z.string().trim().min(1),
+  conversationId: socketIdString(),
+  lastSeenMessageId: socketIdString(),
 });
 export type ConversationSyncPayload = z.infer<typeof ConversationSyncPayloadSchema>;
 

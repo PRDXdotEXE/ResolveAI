@@ -254,6 +254,132 @@ describe('conversations API', () => {
     expect(ApiErrorSchema.parse(response.body).error.code).toBe('FORBIDDEN');
   });
 
+  it('stores messages from different senders that reuse the same clientMessageId', async () => {
+    const customer = await registerCustomer(app, 'casey@example.com');
+    const agent = await createAgentAndLogin(app, db);
+    const conversation = await createConversation(app, customer.token, 'Need help');
+
+    const customerMessage = await request(app)
+      .post(`/api/conversations/${conversation.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Customer copy', clientMessageId: 'shared-id' });
+    const agentMessage = await request(app)
+      .post(`/api/conversations/${conversation.id}/messages`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({ body: 'Agent copy', clientMessageId: 'shared-id' });
+    const customerRetry = await request(app)
+      .post(`/api/conversations/${conversation.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Customer retry', clientMessageId: 'shared-id' });
+
+    expect(customerMessage.status).toBe(201);
+    expect(agentMessage.status).toBe(201);
+    expect(customerRetry.status).toBe(200);
+    expect(agentMessage.body.message.id).not.toBe(customerMessage.body.message.id);
+    expect(customerRetry.body.message.id).toBe(customerMessage.body.message.id);
+    expect(customerRetry.body.message.body).toBe('Customer copy');
+    expect(db.__messages).toHaveLength(2);
+  });
+
+  it('rejects missing, whitespace, and foreign pagination cursors', async () => {
+    const owner = await registerCustomer(app, 'owner@example.com');
+    const other = await registerCustomer(app, 'other@example.com');
+    const owned = await createConversation(app, owner.token, 'Owned', {
+      body: 'Hello',
+      clientMessageId: 'owned-1',
+    });
+    const foreign = await createConversation(app, other.token, 'Foreign', {
+      body: 'Secret',
+      clientMessageId: 'foreign-1',
+    });
+
+    const whitespace = await request(app)
+      .get('/api/conversations')
+      .query({ cursor: '   ' })
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(whitespace.status).toBe(400);
+    expect(ApiErrorSchema.parse(whitespace.body).error.code).toBe('VALIDATION_ERROR');
+
+    const missing = await request(app)
+      .get('/api/conversations')
+      .query({ cursor: 'missing-cursor' })
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(missing.status).toBe(400);
+    expect(ApiErrorSchema.parse(missing.body).error.message).toBe(
+      'Invalid pagination cursor',
+    );
+
+    const foreignConversation = await request(app)
+      .get('/api/conversations')
+      .query({ cursor: foreign.id })
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(foreignConversation.status).toBe(400);
+    expect(ApiErrorSchema.parse(foreignConversation.body).error.message).toBe(
+      'Invalid pagination cursor',
+    );
+
+    const foreignMessage = await request(app)
+      .get(`/api/conversations/${owned.id}`)
+      .query({
+        cursor: db.__messages.find((row) => row.conversationId === foreign.id)?.id,
+      })
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(foreignMessage.status).toBe(400);
+    expect(ApiErrorSchema.parse(foreignMessage.body).error.message).toBe(
+      'Invalid pagination cursor',
+    );
+  });
+
+  it('does not skip the next OPEN conversation after the page-1 cursor is resolved', async () => {
+    const customer = await registerCustomer(app, 'casey@example.com');
+    const agent = await createAgentAndLogin(app, db);
+
+    const first = await createConversation(app, customer.token, 'First');
+    const second = await createConversation(app, customer.token, 'Second');
+    const third = await createConversation(app, customer.token, 'Third');
+
+    const openPage = await request(app)
+      .get('/api/conversations')
+      .query({ status: 'OPEN', limit: 1 })
+      .set('Authorization', `Bearer ${customer.token}`);
+    const openBody = ConversationListResponseSchema.parse(openPage.body);
+    expect(openBody.conversations[0]?.id).toBe(third.id);
+    expect(openBody.nextCursor).toBe(third.id);
+
+    await request(app)
+      .patch(`/api/conversations/${third.id}/status`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({ status: 'RESOLVED' });
+
+    const nextPage = await request(app)
+      .get('/api/conversations')
+      .query({ status: 'OPEN', limit: 1, cursor: openBody.nextCursor })
+      .set('Authorization', `Bearer ${customer.token}`);
+    const nextBody = ConversationListResponseSchema.parse(nextPage.body);
+    expect(nextBody.conversations).toHaveLength(1);
+    expect(nextBody.conversations[0]?.id).toBe(second.id);
+    expect(nextBody.conversations[0]?.id).not.toBe(first.id);
+  });
+
+  it('rejects NUL bytes in conversation subjects and message bodies', async () => {
+    const customer = await registerCustomer(app, 'casey@example.com');
+
+    const conversation = await request(app)
+      .post('/api/conversations')
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ subject: 'Need\u0000help' });
+    expect(conversation.status).toBe(400);
+    expect(ApiErrorSchema.parse(conversation.body).error.code).toBe('VALIDATION_ERROR');
+
+    const created = await createConversation(app, customer.token, 'Need help');
+    const message = await request(app)
+      .post(`/api/conversations/${created.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Hello\u0000world', clientMessageId: 'nul-1' });
+    expect(message.status).toBe(400);
+    expect(ApiErrorSchema.parse(message.body).error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('lets an agent update conversation status', async () => {
     const customer = await registerCustomer(app, 'casey@example.com');
     const agent = await createAgentAndLogin(app, db);
