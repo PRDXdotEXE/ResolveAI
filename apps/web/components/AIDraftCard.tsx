@@ -3,6 +3,7 @@
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { AiDraft, DraftCitation } from '@resolveai/shared';
+import { isDraftGrounded } from '@/lib/draft-grounding';
 import { confidencePercent } from '@/lib/format';
 import { canReviewDraft } from '@/lib/thread-state';
 import { DocumentPreview } from './DocumentPreview';
@@ -230,29 +231,24 @@ export function AIDraftCard({
   );
 }
 
-export function GroundingBadge({ draft }: { draft: AiDraft }) {
-  const insufficient = !draft.grounded || Boolean(draft.refusalReason);
-  if (!insufficient) {
+export function GroundingBadge({
+  draft,
+  groundedLabel = 'Grounded',
+}: {
+  draft: AiDraft;
+  groundedLabel?: string;
+}) {
+  if (isDraftGrounded(draft)) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#047857] ring-1 ring-[#A7F3D0]">
         <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden />
-        Grounded Answer
+        {groundedLabel}
       </span>
     );
   }
-  const severe = !draft.grounded;
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
-        severe
-          ? 'bg-[var(--danger-bg)] text-[#B91C1C] ring-[#FECACA]'
-          : 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]'
-      }`}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${severe ? 'bg-[var(--danger)]' : 'bg-[var(--warning)]'}`}
-        aria-hidden
-      />
+    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C] ring-1 ring-[#FECACA]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--danger)]" aria-hidden />
       Insufficient Knowledge
     </span>
   );
