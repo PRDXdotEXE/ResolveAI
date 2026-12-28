@@ -1,7 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGeminiProviders } from './gemini.js';
+import {
+  DEFAULT_GEMINI_CHAT_MODEL,
+  DEFAULT_GEMINI_EMBEDDING_MODEL,
+  createGeminiProviders,
+} from './gemini.js';
 
 describe('Gemini provider', () => {
+  it('defaults to the current Gemini chat and embedding models', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '{"draftReply":"Hi","citations":[],"confidence":0.2,"needsHuman":true}',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const { llm } = createGeminiProviders({
+      apiKey: 'test-key',
+      fetchImpl,
+      timeoutMs: 2_000,
+    });
+    await llm.generateDraft('prompt');
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(DEFAULT_GEMINI_CHAT_MODEL);
+    expect(DEFAULT_GEMINI_CHAT_MODEL).toBe('gemini-3.5-flash-lite');
+    expect(DEFAULT_GEMINI_EMBEDDING_MODEL).toBe('gemini-embedding-001');
+  });
+
   it('retries transient 429 responses and then returns JSON text', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

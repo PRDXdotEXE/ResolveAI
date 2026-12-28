@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AiDraft, Conversation, Message } from '@resolveai/shared';
 import { AuthPanel } from '@/components/AuthPanel';
@@ -81,7 +82,10 @@ export default function AgentInboxPage() {
       const entries = await Promise.all(
         items.map(async (conversation) => {
           try {
-            const detail = await api.conversations.getAllMessages(token, conversation.id);
+            const detail = await api.conversations.getAllMessages(
+              token,
+              conversation.id,
+            );
             return [
               conversation.id,
               {
@@ -389,7 +393,9 @@ export default function AgentInboxPage() {
       }
     } catch (caught) {
       setThreadError(userFacingError(caught));
-      setMessages((current) => current.filter((message) => message.id !== optimistic.id));
+      setMessages((current) =>
+        current.filter((message) => message.id !== optimistic.id),
+      );
       setComposer(body);
     } finally {
       setSending(false);
@@ -402,7 +408,11 @@ export default function AgentInboxPage() {
     }
     const nextStatus = selected.status === 'OPEN' ? 'RESOLVED' : 'OPEN';
     try {
-      const result = await api.conversations.updateStatus(token, selected.id, nextStatus);
+      const result = await api.conversations.updateStatus(
+        token,
+        selected.id,
+        nextStatus,
+      );
       setConversations((current) => upsertConversation(current, result.conversation));
       if (filter !== 'ALL' && result.conversation.status !== filter) {
         setMessages([]);
@@ -546,7 +556,15 @@ export default function AgentInboxPage() {
       <div className="grid min-h-0 flex-1 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--panel)] shadow-sm xl:grid-cols-[280px_minmax(0,1fr)_340px]">
         <aside className="flex min-h-0 flex-col border-b border-[var(--line)] xl:border-r xl:border-b-0">
           <div className="border-b border-[var(--line)] px-4 py-3">
-            <h1 className="font-semibold">Inbox</h1>
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="font-semibold">Inbox</h1>
+              <Link
+                href="/evals"
+                className="text-xs font-semibold text-[var(--accent-strong)]"
+              >
+                Evals
+              </Link>
+            </div>
             <div className="mt-2 flex gap-1">
               {filters.map((item) => (
                 <button
@@ -696,7 +714,9 @@ export default function AgentInboxPage() {
               type="button"
               onClick={() => setTab('draft')}
               className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${
-                tab === 'draft' ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]' : ''
+                tab === 'draft'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                  : ''
               }`}
             >
               AI Draft
@@ -705,7 +725,9 @@ export default function AgentInboxPage() {
               type="button"
               onClick={() => setTab('kb')}
               className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${
-                tab === 'kb' ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]' : ''
+                tab === 'kb'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
+                  : ''
               }`}
             >
               Knowledge Base

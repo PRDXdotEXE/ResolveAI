@@ -86,3 +86,14 @@ The API, Socket.IO rooms, and draft lifecycle were already in place, but the Nex
 
 **Trade-offs**
 A browser-stored JWT is simple and matches the existing stateless API, but XSS would expose the token until expiry. Loading a full thread by walking keyset pages is easy to reason about at inbox scale and avoids a new “latest message” endpoint, while a dedicated preview field would be cheaper if queues grow. The UI hides agent-only actions from customers, but the API remains the authorization source of truth.
+
+### Entry #6 — Golden-case evals on the live RAG path, with a Gemini judge
+
+**Problem**
+The inbox can already draft grounded replies, but there was no repeatable way to tell whether a prompt or model change made answers, citations, or refusals worse. Evals also had to stay honest: scoring a stub would not measure production retrieval or Gemini JSON drafts.
+
+**Decision**
+`EvalCase`, `EvalRun`, and `EvalCaseResult` store a golden dataset and each scored execution. `POST /api/evals/runs` sends every selected question through the same embedding, pgvector retrieval, and Gemini draft pipeline used by the inbox, then applies deterministic refusal and citation checks plus a Zod-validated Gemini judge for groundedness and relevance. Cases run with concurrency 3, and a single case failure is stored on that result instead of aborting the run. `/evals` is agent-only in the UI, matching `requireAuth` + `AGENT`/`ADMIN` on `/api/evals/*`. Knowledge-base reseeding now embeds replacement chunks before deleting the previous ones, and the code defaults moved to `gemini-3.5-flash-lite` and `gemini-embedding-001` while still honoring `GEMINI_CHAT_MODEL` and `GEMINI_EMBEDDING_MODEL`.
+
+**Trade-offs**
+Running evals synchronously keeps the API small and returns a completed run in one request, at the cost of a longer POST while Gemini scores each case. An LLM judge adds groundedness and relevance signals that string matching cannot, but it also adds cost and some score variance. Deterministic citation and refusal checks remain the pass/fail floor so a generous judge cannot hide a missing citation or a missed refusal.

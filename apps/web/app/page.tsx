@@ -35,6 +35,12 @@ export default function HomePage() {
         >
           Open Agent Inbox
         </Link>
+        <Link
+          href="/evals"
+          className="rounded-xl border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold"
+        >
+          Open Evals
+        </Link>
         {!user ? (
           <Link
             href="/login"
@@ -47,7 +53,7 @@ export default function HomePage() {
 
       <HealthCard />
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <FeatureCard
           title="Customer Chat"
           body="Start a conversation, watch replies arrive live, and keep the thread in sync after a reconnect."
@@ -59,6 +65,10 @@ export default function HomePage() {
         <FeatureCard
           title="Knowledge Base"
           body="Add policy documents that drafts can cite, and remove outdated sources without leaving the inbox."
+        />
+        <FeatureCard
+          title="Evals"
+          body="Run golden support questions through retrieval and Gemini, then compare groundedness, citations, refusals, and cost."
         />
       </section>
     </main>

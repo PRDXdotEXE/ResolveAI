@@ -325,3 +325,126 @@ export const ApiErrorSchema = z.object({
   }),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+
+export const EvalExpectedBehaviorSchema = z.enum(['ANSWER', 'REFUSE']);
+export type EvalExpectedBehavior = z.infer<typeof EvalExpectedBehaviorSchema>;
+
+export const EvalRunStatusSchema = z.enum(['RUNNING', 'COMPLETED', 'FAILED']);
+export type EvalRunStatus = z.infer<typeof EvalRunStatusSchema>;
+
+export const EvalCaseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  question: z.string(),
+  expectedBehavior: EvalExpectedBehaviorSchema,
+  expectedDocTitle: z.string().nullable(),
+  expectedKeyPoints: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type EvalCase = z.infer<typeof EvalCaseSchema>;
+
+export const CreateEvalCaseRequestSchema = z.object({
+  name: userFacingString().trim().min(1).max(200),
+  question: userFacingString().trim().min(1).max(4_000),
+  expectedBehavior: EvalExpectedBehaviorSchema,
+  expectedDocTitle: userFacingString().trim().min(1).max(200).nullable().optional(),
+  expectedKeyPoints: z
+    .array(userFacingString().trim().min(1).max(300))
+    .max(20)
+    .default([]),
+});
+export type CreateEvalCaseRequest = z.infer<typeof CreateEvalCaseRequestSchema>;
+
+export const EvalCaseListResponseSchema = z.object({
+  cases: z.array(EvalCaseSchema),
+});
+export type EvalCaseListResponse = z.infer<typeof EvalCaseListResponseSchema>;
+
+export const CreateEvalCaseResponseSchema = z.object({
+  case: EvalCaseSchema,
+});
+export type CreateEvalCaseResponse = z.infer<typeof CreateEvalCaseResponseSchema>;
+
+export const EvalCaseResultSchema = z.object({
+  id: z.string(),
+  runId: z.string(),
+  caseId: z.string(),
+  caseName: z.string(),
+  question: z.string(),
+  expectedBehavior: EvalExpectedBehaviorSchema,
+  expectedDocTitle: z.string().nullable(),
+  expectedKeyPoints: z.array(z.string()),
+  draftReply: z.string(),
+  shouldRefuse: z.boolean(),
+  confidence: z.number(),
+  citations: z.array(DraftCitationSchema),
+  groundednessScore: z.number().nullable(),
+  relevanceScore: z.number().nullable(),
+  citationCorrect: z.boolean(),
+  refusalCorrect: z.boolean(),
+  judgeReasoning: z.string().nullable(),
+  passed: z.boolean(),
+  latencyMs: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  estimatedCostUsd: z.number(),
+  error: z.string().nullable(),
+});
+export type EvalCaseResult = z.infer<typeof EvalCaseResultSchema>;
+
+export const EvalRunSummarySchema = z.object({
+  id: z.string(),
+  promptVersion: z.string(),
+  chatModel: z.string(),
+  embeddingModel: z.string(),
+  status: EvalRunStatusSchema,
+  totalCases: z.number().int(),
+  passedCases: z.number().int(),
+  avgGroundedness: z.number().nullable(),
+  avgRelevance: z.number().nullable(),
+  citationAccuracy: z.number().nullable(),
+  refusalAccuracy: z.number().nullable(),
+  avgLatencyMs: z.number().nullable(),
+  p95LatencyMs: z.number().nullable(),
+  totalInputTokens: z.number().int(),
+  totalOutputTokens: z.number().int(),
+  estimatedCostUsd: z.number(),
+  createdById: z.string(),
+  createdAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+export type EvalRunSummary = z.infer<typeof EvalRunSummarySchema>;
+
+export const EvalRunDetailSchema = EvalRunSummarySchema.extend({
+  results: z.array(EvalCaseResultSchema),
+});
+export type EvalRunDetail = z.infer<typeof EvalRunDetailSchema>;
+
+export const EvalRunListResponseSchema = z.object({
+  runs: z.array(EvalRunSummarySchema),
+});
+export type EvalRunListResponse = z.infer<typeof EvalRunListResponseSchema>;
+
+export const EvalRunDetailResponseSchema = z.object({
+  run: EvalRunDetailSchema,
+});
+export type EvalRunDetailResponse = z.infer<typeof EvalRunDetailResponseSchema>;
+
+export const CreateEvalRunRequestSchema = z
+  .object({
+    promptVersion: userFacingString().trim().min(1).max(80).optional(),
+    caseIds: z.array(userFacingString().trim().min(1)).max(100).optional(),
+  })
+  .strict();
+export type CreateEvalRunRequest = z.infer<typeof CreateEvalRunRequestSchema>;
+
+export const CreateEvalRunResponseSchema = EvalRunDetailResponseSchema;
+export type CreateEvalRunResponse = EvalRunDetailResponse;
+
+export const EvalJudgeOutputSchema = z.object({
+  groundednessScore: z.number().min(0).max(1),
+  relevanceScore: z.number().min(0).max(1),
+  judgeReasoning: userFacingString().trim().min(1).max(2_000),
+});
+export type EvalJudgeOutput = z.infer<typeof EvalJudgeOutputSchema>;

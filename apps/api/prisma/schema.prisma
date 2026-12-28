@@ -45,6 +45,7 @@ model User {
   assignedConversations Conversation[] @relation("AssignedAgentConversations")
   messages              Message[]
   reviewedDrafts        AiDraft[]      @relation("DraftReviewer")
+  evalRuns              EvalRun[]
 }
 
 model Conversation {
@@ -126,4 +127,80 @@ model KbChunk {
   createdAt  DateTime                     @default(now())
 
   @@index([documentId, chunkIndex])
+}
+
+enum EvalExpectedBehavior {
+  ANSWER
+  REFUSE
+}
+
+enum EvalRunStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model EvalCase {
+  id                String               @id @default(cuid())
+  name              String
+  question          String
+  expectedBehavior  EvalExpectedBehavior
+  expectedDocTitle  String?
+  expectedKeyPoints String[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  results           EvalCaseResult[]
+}
+
+model EvalRun {
+  id                String         @id @default(cuid())
+  promptVersion     String
+  chatModel         String
+  embeddingModel    String
+  status            EvalRunStatus  @default(RUNNING)
+  totalCases        Int            @default(0)
+  passedCases       Int            @default(0)
+  avgGroundedness   Float?
+  avgRelevance      Float?
+  citationAccuracy  Float?
+  refusalAccuracy   Float?
+  avgLatencyMs      Float?
+  p95LatencyMs      Float?
+  totalInputTokens  Int            @default(0)
+  totalOutputTokens Int            @default(0)
+  estimatedCostUsd  Float          @default(0)
+  createdById       String
+  createdBy         User           @relation(fields: [createdById], references: [id])
+  createdAt         DateTime       @default(now())
+  completedAt       DateTime?
+  results           EvalCaseResult[]
+
+  @@index([createdAt])
+}
+
+model EvalCaseResult {
+  id                String    @id @default(cuid())
+  runId             String
+  run               EvalRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  caseId            String
+  evalCase          EvalCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  draftReply        String
+  shouldRefuse      Boolean
+  confidence        Float
+  citations         Json
+  groundednessScore Float?
+  relevanceScore    Float?
+  citationCorrect   Boolean
+  refusalCorrect    Boolean
+  judgeReasoning    String?
+  passed            Boolean
+  latencyMs         Int
+  inputTokens       Int
+  outputTokens      Int
+  estimatedCostUsd  Float
+  error             String?
+  createdAt         DateTime  @default(now())
+
+  @@index([runId])
+  @@index([caseId])
 }

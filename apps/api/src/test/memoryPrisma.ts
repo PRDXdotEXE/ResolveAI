@@ -74,6 +74,61 @@ export type KbChunkRecord = {
   createdAt: Date;
 };
 
+export type EvalCaseRecord = {
+  id: string;
+  name: string;
+  question: string;
+  expectedBehavior: 'ANSWER' | 'REFUSE';
+  expectedDocTitle: string | null;
+  expectedKeyPoints: string[];
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type EvalRunRecord = {
+  id: string;
+  promptVersion: string;
+  chatModel: string;
+  embeddingModel: string;
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
+  totalCases: number;
+  passedCases: number;
+  avgGroundedness: number | null;
+  avgRelevance: number | null;
+  citationAccuracy: number | null;
+  refusalAccuracy: number | null;
+  avgLatencyMs: number | null;
+  p95LatencyMs: number | null;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCostUsd: number;
+  createdById: string;
+  createdAt: Date;
+  completedAt: Date | null;
+};
+
+export type EvalCaseResultRecord = {
+  id: string;
+  runId: string;
+  caseId: string;
+  draftReply: string;
+  shouldRefuse: boolean;
+  confidence: number;
+  citations: unknown;
+  groundednessScore: number | null;
+  relevanceScore: number | null;
+  citationCorrect: boolean;
+  refusalCorrect: boolean;
+  judgeReasoning: string | null;
+  passed: boolean;
+  latencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedCostUsd: number;
+  error: string | null;
+  createdAt: Date;
+};
+
 type UniqueConstraintError = Error & { code: 'P2002' };
 type NotFoundError = Error & { code: 'P2025' };
 
@@ -84,6 +139,9 @@ export type MemoryPrisma = PrismaClient & {
   __drafts: AiDraftRecord[];
   __kbDocuments: KbDocumentRecord[];
   __kbChunks: KbChunkRecord[];
+  __evalCases: EvalCaseRecord[];
+  __evalRuns: EvalRunRecord[];
+  __evalCaseResults: EvalCaseResultRecord[];
   searchSimilarChunks: (
     embedding: number[],
     topK: number,
@@ -104,6 +162,9 @@ export function createMemoryPrisma(): MemoryPrisma {
   const drafts: AiDraftRecord[] = [];
   const kbDocuments: KbDocumentRecord[] = [];
   const kbChunks: KbChunkRecord[] = [];
+  const evalCases: EvalCaseRecord[] = [];
+  const evalRuns: EvalRunRecord[] = [];
+  const evalCaseResults: EvalCaseResultRecord[] = [];
   let sequence = 0;
   let clock = Date.now();
 
@@ -124,6 +185,9 @@ export function createMemoryPrisma(): MemoryPrisma {
     __drafts: drafts,
     __kbDocuments: kbDocuments,
     __kbChunks: kbChunks,
+    __evalCases: evalCases,
+    __evalRuns: evalRuns,
+    __evalCaseResults: evalCaseResults,
     $queryRaw: async () => [{ extname: 'vector' }],
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join(' ');
@@ -597,6 +661,167 @@ export function createMemoryPrisma(): MemoryPrisma {
           count += 1;
         }
         return { count };
+      },
+    },
+    evalCase: {
+      create: async ({
+        data,
+      }: {
+        data: {
+          id?: string;
+          name: string;
+          question: string;
+          expectedBehavior: 'ANSWER' | 'REFUSE';
+          expectedDocTitle?: string | null;
+          expectedKeyPoints?: string[];
+        };
+      }): Promise<EvalCaseRecord> => {
+        const timestamp = now();
+        const evalCase: EvalCaseRecord = {
+          id: data.id ?? nextId('evalcase'),
+          name: data.name,
+          question: data.question,
+          expectedBehavior: data.expectedBehavior,
+          expectedDocTitle: data.expectedDocTitle ?? null,
+          expectedKeyPoints: data.expectedKeyPoints ?? [],
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        evalCases.push(evalCase);
+        return evalCase;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: { id?: { in?: string[] } };
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<EvalCaseRecord[]> => {
+        let rows = evalCases.filter((evalCase) =>
+          where?.id?.in ? where.id.in.includes(evalCase.id) : true,
+        );
+        rows = sortByCreatedAt(rows, orderBy?.[0]?.createdAt ?? 'asc');
+        return rows;
+      },
+      findUnique: async ({
+        where,
+      }: {
+        where: { id: string };
+      }): Promise<EvalCaseRecord | null> => {
+        return evalCases.find((evalCase) => evalCase.id === where.id) ?? null;
+      },
+      delete: async ({ where }: { where: { id: string } }): Promise<EvalCaseRecord> => {
+        const index = evalCases.findIndex((evalCase) => evalCase.id === where.id);
+        if (index === -1) {
+          throw notFoundError('EvalCase');
+        }
+        const [removed] = evalCases.splice(index, 1);
+        for (
+          let resultIndex = evalCaseResults.length - 1;
+          resultIndex >= 0;
+          resultIndex -= 1
+        ) {
+          if (evalCaseResults[resultIndex]?.caseId === where.id) {
+            evalCaseResults.splice(resultIndex, 1);
+          }
+        }
+        if (!removed) {
+          throw notFoundError('EvalCase');
+        }
+        return removed;
+      },
+    },
+    evalRun: {
+      create: async ({
+        data,
+      }: {
+        data: {
+          promptVersion: string;
+          chatModel: string;
+          embeddingModel: string;
+          status?: 'RUNNING' | 'COMPLETED' | 'FAILED';
+          totalCases?: number;
+          createdById: string;
+        };
+      }): Promise<EvalRunRecord> => {
+        const run: EvalRunRecord = {
+          id: nextId('evalrun'),
+          promptVersion: data.promptVersion,
+          chatModel: data.chatModel,
+          embeddingModel: data.embeddingModel,
+          status: data.status ?? 'RUNNING',
+          totalCases: data.totalCases ?? 0,
+          passedCases: 0,
+          avgGroundedness: null,
+          avgRelevance: null,
+          citationAccuracy: null,
+          refusalAccuracy: null,
+          avgLatencyMs: null,
+          p95LatencyMs: null,
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          estimatedCostUsd: 0,
+          createdById: data.createdById,
+          createdAt: now(),
+          completedAt: null,
+        };
+        evalRuns.push(run);
+        return run;
+      },
+      findMany: async ({
+        orderBy,
+      }: {
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<EvalRunRecord[]> => {
+        return sortByCreatedAt(evalRuns, orderBy?.[0]?.createdAt ?? 'desc');
+      },
+      findUnique: async ({
+        where,
+      }: {
+        where: { id: string };
+      }): Promise<EvalRunRecord | null> => {
+        return evalRuns.find((run) => run.id === where.id) ?? null;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<EvalRunRecord>;
+      }): Promise<EvalRunRecord> => {
+        const run = evalRuns.find((row) => row.id === where.id);
+        if (!run) {
+          throw notFoundError('EvalRun');
+        }
+        Object.assign(run, data);
+        return run;
+      },
+    },
+    evalCaseResult: {
+      create: async ({
+        data,
+      }: {
+        data: Omit<EvalCaseResultRecord, 'id' | 'createdAt'>;
+      }): Promise<EvalCaseResultRecord> => {
+        const result: EvalCaseResultRecord = {
+          ...data,
+          id: nextId('evalresult'),
+          createdAt: now(),
+        };
+        evalCaseResults.push(result);
+        return result;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: { runId?: string };
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<EvalCaseResultRecord[]> => {
+        const rows = evalCaseResults.filter((result) =>
+          where?.runId ? result.runId === where.runId : true,
+        );
+        return sortByCreatedAt(rows, orderBy?.[0]?.createdAt ?? 'asc');
       },
     },
   };

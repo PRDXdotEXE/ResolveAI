@@ -10,15 +10,8 @@ import { emitDraftReady, emitMessageNew } from '../realtime/emit.js';
 import { loadConversationForUser, type AuthedUser } from './conversations.js';
 import { AppError } from './errors.js';
 import { persistConversationMessage } from './messages.js';
-import {
-  groundDraftCitations,
-  parseGeminiDraftOutput,
-  refusalDraft,
-} from './rag/citations.js';
 import { summarizeEdit } from './rag/editDiff.js';
-import { buildDraftPrompt } from './rag/prompt.js';
-import { retrieveSimilarChunks } from './rag/retrieve.js';
-import { withTimeout } from './rag/timeout.js';
+import { generateGroundedReply } from './rag/generate.js';
 import { canTransitionDraft } from './rag/transitions.js';
 import type { AiRuntime } from './rag/types.js';
 import { serializeDraft } from './serialize.js';
@@ -62,82 +55,29 @@ export async function generateConversationDraft(
       .map((sender) => [sender.id, sender.role]),
   );
 
-  const [queryEmbedding] = await withTimeout(ai.timeoutMs, (signal) =>
-    ai.embeddings.embed([latestCustomer.body], signal),
-  );
-  if (!queryEmbedding) {
-    throw new AppError(
-      502,
-      'AI_INVALID_RESPONSE',
-      'Embedding provider returned no query vector',
-    );
-  }
-
-  const retrieved = await retrieveSimilarChunks(db, queryEmbedding, {
-    topK: ai.topK,
-    minSimilarity: ai.minSimilarity,
+  const generated = await generateGroundedReply(db, ai, {
+    subject: conversation.subject,
+    latestCustomerMessage: latestCustomer.body,
+    messages: recent.map((message) => ({
+      role: roleById.get(message.senderId) ?? 'CUSTOMER',
+      body: message.body,
+    })),
   });
-
-  const started = Date.now();
-  let grounded = refusalDraft(
-    'No knowledge-base chunks met the similarity threshold for this question.',
-  );
-  let latencyMs = 0;
-  let tokenCost: number | null = 0;
-  let generationMeta: Record<string, unknown> = {
-    retrievedChunkIds: retrieved.map((chunk) => chunk.id),
-    shortCircuited: retrieved.length === 0,
+  const grounded = generated.grounded;
+  const latencyMs = generated.latencyMs;
+  const tokenCost =
+    generated.promptTokens + generated.completionTokens > 0
+      ? generated.promptTokens + generated.completionTokens
+      : generated.shortCircuited
+        ? 0
+        : null;
+  const generationMeta: Record<string, unknown> = {
+    retrievedChunkIds: generated.retrieved.map((chunk) => chunk.id),
+    shortCircuited: generated.shortCircuited,
+    model: generated.model,
+    promptTokens: generated.shortCircuited ? null : generated.promptTokens,
+    completionTokens: generated.shortCircuited ? null : generated.completionTokens,
   };
-
-  if (retrieved.length > 0) {
-    const prompt = buildDraftPrompt({
-      subject: conversation.subject,
-      messages: recent.map((message) => ({
-        role: roleById.get(message.senderId) ?? 'CUSTOMER',
-        body: message.body,
-      })),
-      latestCustomerMessage: latestCustomer.body,
-      chunks: retrieved.map((chunk) => ({
-        id: chunk.id,
-        documentTitle: chunk.documentTitle,
-        content: chunk.content,
-      })),
-    });
-
-    try {
-      const generated = await withTimeout(ai.timeoutMs, (signal) =>
-        ai.llm.generateDraft(prompt, signal),
-      );
-      latencyMs = generated.latencyMs;
-      tokenCost = generated.tokenCost;
-      generationMeta = {
-        ...generationMeta,
-        shortCircuited: false,
-        model: generated.model,
-        promptTokens: generated.promptTokens,
-        completionTokens: generated.completionTokens,
-        promptChars: prompt.length,
-      };
-
-      try {
-        grounded = groundDraftCitations(
-          parseGeminiDraftOutput(generated.raw),
-          retrieved,
-        );
-      } catch {
-        grounded = refusalDraft(
-          'The model returned a draft that failed structured validation.',
-        );
-      }
-    } catch (error) {
-      if (error instanceof AppError) {
-        throw error;
-      }
-      throw new AppError(502, 'AI_PROVIDER_ERROR', 'Failed to generate an AI draft');
-    }
-  } else {
-    latencyMs = Math.max(1, Date.now() - started);
-  }
 
   await markPendingDraftsStale(db, conversation.id, io);
 
