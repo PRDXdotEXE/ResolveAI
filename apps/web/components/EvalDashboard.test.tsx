@@ -102,7 +102,7 @@ describe('EvalDashboard', () => {
     render(<EvalDashboard token="jwt-token" />);
 
     expect(await screen.findByRole('heading', { name: 'Evals' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Run Evaluation' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Run Evaluations' })).toBeTruthy();
     expect(await screen.findByText('Pass Rate')).toBeTruthy();
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Refund window').length).toBeGreaterThan(0);
@@ -116,7 +116,7 @@ describe('EvalDashboard', () => {
     await screen.findAllByText('Refund window');
     await user.clear(screen.getByLabelText('Prompt version'));
     await user.type(screen.getByLabelText('Prompt version'), 'v2');
-    await user.click(screen.getByRole('button', { name: 'Run Evaluation' }));
+    await user.click(screen.getByRole('button', { name: 'Run Evaluations' }));
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('v2')).toBeTruthy();

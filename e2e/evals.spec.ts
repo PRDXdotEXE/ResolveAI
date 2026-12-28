@@ -9,7 +9,7 @@ test('agent can view golden cases, manage a custom case, and inspect a run', asy
   page,
 }) => {
   await loginAsDemoAgent(page);
-  await page.getByRole('link', { name: 'Evals' }).first().click();
+  await page.getByRole('link', { name: 'Evaluations' }).click();
   await expect(page).toHaveURL(/\/evals$/);
   await expect(page.getByRole('heading', { name: 'Evals' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Golden cases' })).toBeVisible();
@@ -32,7 +32,7 @@ test('agent can view golden cases, manage a custom case, and inspect a run', asy
   await expect(page.getByRole('heading', { name: caseName })).toHaveCount(0);
   await expect(page.getByText('Refund window and unused item')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Run Evaluation' }).click();
+  await page.getByRole('button', { name: 'Run Evaluations' }).click();
   await expect(page.getByRole('heading', { name: 'Run history' })).toBeVisible();
   await expect(page.getByText('COMPLETED').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Per-case breakdown' })).toBeVisible();

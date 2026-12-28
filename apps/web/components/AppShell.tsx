@@ -2,102 +2,110 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
-import { HealthBadge } from './HealthCard';
-import { RoleBadge } from './StatusBadge';
+import { Menu } from 'lucide-react';
+import { Suspense, useState, type ReactNode } from 'react';
+import { isAgentRole } from '@/lib/thread-state';
+import { AppSidebar } from './AppSidebar';
 import { useAuth } from './AuthProvider';
-
-const links = [
-  { href: '/', label: 'Home' },
-  { href: '/chat', label: 'Chat' },
-  { href: '/inbox', label: 'Inbox' },
-  { href: '/evals', label: 'Evals' },
-] as const;
+import { Logo } from './Logo';
+import { RoleBadge } from './StatusBadge';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
+  const [navPath, setNavPath] = useState<string | null>(null);
+  const navOpen = navPath === pathname;
+
+  if (pathname === '/login' || pathname === '/register') {
+    return <>{children}</>;
+  }
+
+  if (pathname === '/') {
+    return (
+      <div className="marketing-glow min-h-screen text-[var(--marketing-text)]">
+        {children}
+      </div>
+    );
+  }
+
+  const agent = isAgentRole(user?.role);
+  const fullBleed = pathname === '/inbox' || pathname === '/chat';
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color:var(--panel)]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2 font-semibold tracking-tight"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--accent)] text-sm text-white">
-              R
-            </span>
-            ResolveAI
-          </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {links.map((link) => {
-              const active =
-                link.href === '/'
-                  ? pathname === '/'
-                  : pathname === link.href || pathname.startsWith(`${link.href}/`);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                    active
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                      : 'text-[var(--muted)] hover:bg-white hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            <HealthBadge />
+    <div className="flex h-dvh overflow-hidden bg-[var(--app-bg)] text-[var(--text)]">
+      {agent ? (
+        <Suspense
+          fallback={
+            <div className="hidden w-60 shrink-0 border-r border-[var(--border)] bg-white lg:block" />
+          }
+        >
+          <AppSidebar open={navOpen} onClose={() => setNavPath(null)} />
+        </Suspense>
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header
+          className={`flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-white px-3 ${
+            agent ? 'lg:hidden' : ''
+          }`}
+        >
+          {agent ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setNavPath(pathname)}
+                className="grid h-10 w-10 place-items-center rounded-md text-[var(--text)] hover:bg-[var(--surface-secondary)]"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-5 w-5" strokeWidth={2} />
+              </button>
+              <Logo />
+            </>
+          ) : (
+            <Link href="/" aria-label="ResolveAI home">
+              <Logo />
+            </Link>
+          )}
+          <div className="ml-auto flex items-center gap-2">
             {loading ? (
-              <span className="text-xs text-[var(--muted)]">Checking session…</span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Checking session…
+              </span>
             ) : user ? (
               <>
-                <div className="hidden items-center gap-2 sm:flex">
-                  <span className="max-w-[10rem] truncate text-sm font-medium">
-                    {user.name}
-                  </span>
-                  <RoleBadge role={user.role} />
-                </div>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="rounded-lg border border-[var(--line)] bg-white px-3 py-1.5 text-sm font-medium hover:border-[var(--accent)]"
-                >
-                  Sign out
-                </button>
+                <span className="hidden max-w-40 truncate text-sm font-medium sm:inline">
+                  {user.name}
+                </span>
+                <RoleBadge role={user.role} />
+                {agent ? null : (
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="h-9 rounded-md border border-[var(--border)] bg-white px-3 text-sm font-medium"
+                  >
+                    Sign out
+                  </button>
+                )}
               </>
             ) : (
               <Link
                 href="/login"
-                className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-semibold text-white"
+                className="inline-flex h-9 items-center rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white"
               >
                 Sign in
               </Link>
             )}
           </div>
-        </div>
-        <nav
-          className="flex gap-1 overflow-x-auto border-t border-[var(--line)] px-4 py-2 md:hidden"
-          aria-label="Primary mobile"
+        </header>
+        <div
+          className={
+            fullBleed
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+              : 'min-h-0 flex-1 overflow-y-auto'
+          }
         >
-          {links.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--muted)]"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <div className="flex-1">{children}</div>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

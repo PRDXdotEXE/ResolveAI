@@ -144,7 +144,7 @@ export function EvalDashboard({ token }: { token: string }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-medium tracking-[0.18em] text-[var(--accent)] uppercase">
@@ -178,7 +178,7 @@ export function EvalDashboard({ token }: { token: string }) {
               disabled={running || loading}
               className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {running ? 'Running evaluation…' : 'Run Evaluation'}
+              {running ? 'Running evaluation…' : 'Run Evaluations'}
             </button>
           </form>
         </div>
@@ -209,7 +209,7 @@ export function EvalDashboard({ token }: { token: string }) {
         ))}
       </section>
 
-      <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <h2 className="text-lg font-semibold">Run history</h2>
         {loading ? (
           <p className="mt-3 text-sm text-[var(--muted)]">Loading eval runs…</p>
@@ -257,7 +257,7 @@ export function EvalDashboard({ token }: { token: string }) {
         )}
       </section>
 
-      <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <h2 className="text-lg font-semibold">Per-case breakdown</h2>
         {!selectedRun ? (
           <p className="mt-3 text-sm text-[var(--muted)]">
@@ -299,7 +299,7 @@ export function EvalDashboard({ token }: { token: string }) {
         )}
       </section>
 
-      <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-sm">
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <h2 className="text-lg font-semibold">Golden cases</h2>
         <form
           onSubmit={(event) => void handleCreateCase(event)}

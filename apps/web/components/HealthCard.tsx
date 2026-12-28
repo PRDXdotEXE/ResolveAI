@@ -45,23 +45,34 @@ function useHealthStatus() {
   return { health, error, loading };
 }
 
-export function HealthBadge() {
+export function HealthBadge({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
   const { health, loading } = useHealthStatus();
   const apiUp = health?.status === 'ok';
+  const marketing = tone === 'marketing';
+
+  const palette = loading
+    ? marketing
+      ? 'bg-white/5 text-[var(--marketing-muted)] ring-[var(--marketing-border)]'
+      : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] ring-[var(--border)]'
+    : apiUp
+      ? marketing
+        ? 'bg-emerald-400/10 text-emerald-200 ring-emerald-400/30'
+        : 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]'
+      : marketing
+        ? 'bg-rose-400/10 text-rose-200 ring-rose-400/30'
+        : 'bg-[var(--danger-bg)] text-[#B91C1C] ring-[#FECACA]';
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${
-        loading
-          ? 'bg-stone-50 text-stone-600 ring-stone-200'
-          : apiUp
-            ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
-            : 'bg-rose-50 text-rose-800 ring-rose-200'
-      }`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${palette}`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          loading ? 'bg-stone-400' : apiUp ? 'bg-emerald-500' : 'bg-rose-500'
+          loading
+            ? 'bg-[var(--text-muted)]'
+            : apiUp
+              ? 'bg-[var(--success)]'
+              : 'bg-[var(--danger)]'
         }`}
       />
       {loading ? 'Checking API' : apiUp ? 'API live' : 'API offline'}
@@ -69,32 +80,58 @@ export function HealthBadge() {
   );
 }
 
-export function HealthCard() {
+export function HealthCard({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
   const { health, error, loading } = useHealthStatus();
   const apiUp = health?.status === 'ok';
   const dbUp = health?.db === 'up';
   const pgvector = health?.pgvector === true;
+  const marketing = tone === 'marketing';
 
   return (
-    <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-5 shadow-sm">
+    <section
+      className={
+        marketing
+          ? 'rounded-2xl border border-[var(--marketing-border)] bg-[var(--marketing-surface)] p-5 shadow-[var(--shadow-card)]'
+          : 'rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]'
+      }
+    >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Live API status</h2>
-        <HealthBadge />
+        <h2
+          className={`text-lg font-semibold ${marketing ? 'text-[var(--marketing-text)]' : ''}`}
+        >
+          Live API status
+        </h2>
+        <HealthBadge tone={tone} />
       </div>
       {loading ? (
-        <p className="mt-4 text-sm text-[var(--muted)]">Checking `/health`…</p>
+        <p
+          className={`mt-4 text-sm ${marketing ? 'text-[var(--marketing-muted)]' : 'text-[var(--text-secondary)]'}`}
+        >
+          Checking `/health`…
+        </p>
       ) : error ? (
-        <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+        <p className="mt-4 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
           {error}
         </p>
       ) : (
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-          <StatusTile label="API" ok={apiUp} detail={health?.status ?? 'unknown'} />
-          <StatusTile label="Postgres" ok={dbUp} detail={health?.db ?? 'unknown'} />
+          <StatusTile
+            label="API"
+            ok={apiUp}
+            detail={health?.status ?? 'unknown'}
+            tone={tone}
+          />
+          <StatusTile
+            label="Postgres"
+            ok={dbUp}
+            detail={health?.db ?? 'unknown'}
+            tone={tone}
+          />
           <StatusTile
             label="pgvector"
             ok={pgvector}
             detail={pgvector ? 'enabled' : 'missing'}
+            tone={tone}
           />
         </dl>
       )}
@@ -106,18 +143,38 @@ function StatusTile({
   label,
   ok,
   detail,
+  tone,
 }: {
   label: string;
   ok: boolean;
   detail: string;
+  tone: 'app' | 'marketing';
 }) {
+  const marketing = tone === 'marketing';
   return (
-    <div className="rounded-2xl border border-[var(--line)] bg-white px-4 py-3">
-      <dt className="text-xs font-medium tracking-wide text-[var(--muted)] uppercase">
+    <div
+      className={
+        marketing
+          ? 'rounded-xl border border-[var(--marketing-border)] bg-[var(--marketing-elevated)] px-4 py-3'
+          : 'rounded-xl border border-[var(--border)] bg-[var(--surface-tertiary)] px-4 py-3'
+      }
+    >
+      <dt
+        className={`text-xs font-medium tracking-wide uppercase ${
+          marketing ? 'text-[var(--marketing-muted)]' : 'text-[var(--text-secondary)]'
+        }`}
+      >
         {label}
       </dt>
-      <dd className="mt-1 flex items-center gap-2 text-sm font-semibold">
-        <span className={`h-2 w-2 rounded-full ${ok ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+      <dd
+        className={`mt-1 flex items-center gap-2 text-sm font-semibold ${
+          marketing ? 'text-[var(--marketing-text)]' : 'text-[var(--text)]'
+        }`}
+      >
+        <span
+          className={`h-2 w-2 rounded-full ${ok ? 'bg-[var(--success)]' : 'bg-[var(--danger)]'}`}
+          aria-hidden
+        />
         {detail}
       </dd>
     </div>

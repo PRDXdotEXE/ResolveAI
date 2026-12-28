@@ -10,9 +10,10 @@ test('landing page shows live API health and primary navigation', async ({ page 
 
   await expect(
     page.getByRole('heading', {
-      name: 'Real-time support with human-approved AI replies',
+      name: 'Smarter Support. Always in Control.',
     }),
   ).toBeVisible();
+  await expect(page.getByText('AI that assists. Never takes over.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Live API status' })).toBeVisible();
   await expect(page.getByText('API live').first()).toBeVisible();
   await expect(page.getByText('Postgres')).toBeVisible();
