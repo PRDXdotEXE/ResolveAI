@@ -105,7 +105,7 @@ export default function HomePage() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-24">
+        <section className="mx-auto grid max-w-6xl items-center gap-12 overflow-x-hidden px-5 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-24">
           <div>
             <p className="text-sm font-medium tracking-[0.18em] text-[var(--ai-accent)] uppercase">
               ResolveAI

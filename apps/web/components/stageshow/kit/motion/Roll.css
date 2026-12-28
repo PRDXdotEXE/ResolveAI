@@ -81,6 +81,10 @@
     transition-duration: 0.4s;
   }
 
+  @keyframes ss-fade-in {
+    from { opacity: 0; filter: blur(2px); transform: translateY(3px); }
+  }
+
   @keyframes ss-fade-out {
     to { opacity: 0; filter: blur(2px); transform: translateY(-3px); }
   }

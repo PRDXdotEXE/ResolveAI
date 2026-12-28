@@ -124,7 +124,6 @@ export function Stage<S extends object>({
     const at = cursor!.at
     return typeof at === 'object' && 'wide' in at ? at[layoutRef.current] : at
   }
-  const [grows, setGrows] = useState(false)
   const designW = layout === 'compact' && compact ? compact.width : width
   const designH = layout === 'compact' && compact ? compact.height : height
 
@@ -182,7 +181,6 @@ export function Stage<S extends object>({
       setLayout(next)
       // fill (or a host wrapper marked data-ss-fill) lets the stage grow past its design size, within reason
       const grow = fillProp || !!fit.parentElement?.closest('[data-ss-fill]')
-      setGrows(grow)
       const dw = next === 'compact' ? compact!.width : width
       const s = Math.min(grow ? 2 : 1, w / dw)
       setScale(s)
@@ -569,7 +567,15 @@ export function Stage<S extends object>({
   const showCursor = cursor && (!script || !still || cursor.still)
 
   return (
-    <div ref={fitRef} className={`ss-fit${className ? ` ${className}` : ''}`} style={{ maxWidth: grows ? undefined : width, height: designH * scale }}>
+    <div
+      ref={fitRef}
+      className={`ss-fit${className ? ` ${className}` : ''}`}
+      style={{
+        maxWidth: '100%',
+        overflow: 'hidden',
+        height: designH * scale,
+      }}
+    >
       <div
         ref={rootRef}
         className="ss-stage"

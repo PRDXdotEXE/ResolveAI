@@ -161,7 +161,7 @@ function SourcesTab({
 
   return (
     <div className="space-y-3">
-      <GroundingBadge draft={draft} />
+      <GroundingBadge draft={draft} groundedLabel="Grounded Answer" />
       {draft.citations.length === 0 ? (
         <EmptyCopy>This draft has no citations.</EmptyCopy>
       ) : (

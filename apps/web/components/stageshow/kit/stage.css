@@ -10,6 +10,8 @@
   .ss-fit {
     position: relative;
     width: 100%;
+    max-width: 100%;
+    overflow: hidden;
     /* Stopped at its design size in a wider slot, a stage sits in the middle
        of it, not against its left edge */
     margin-inline: auto;
