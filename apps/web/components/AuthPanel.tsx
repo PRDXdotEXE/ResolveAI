@@ -1,6 +1,10 @@
 'use client';
 
+import { Eye, EyeOff } from 'lucide-react';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { LoginRequestSchema, RegisterRequestSchema } from '@resolveai/shared';
+import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
 import { useAuth } from './AuthProvider';
 
@@ -9,27 +13,36 @@ type AuthTab = 'signin' | 'register';
 export function AuthPanel({
   title = 'Sign in to ResolveAI',
   subtitle = 'Use a demo account to try customer chat or the agent inbox in seconds.',
+  initialTab = 'signin',
 }: {
   title?: string;
   subtitle?: string;
+  initialTab?: AuthTab;
 }) {
   const { login, loginDemo, register } = useAuth();
-  const [tab, setTab] = useState<AuthTab>('signin');
+  const [tab, setTab] = useState<AuthTab>(initialTab);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<'form' | 'customer' | 'agent' | null>(
-    null,
-  );
+  const [pending, setPending] = useState<'form' | 'customer' | 'agent' | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    const parsed =
+      tab === 'register'
+        ? RegisterRequestSchema.safeParse({ name, email, password })
+        : LoginRequestSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Check the form and try again.');
+      return;
+    }
     setPending('form');
     try {
       if (tab === 'register') {
-        await register({ name, email, password });
+        await register({ name: name.trim(), email, password });
       } else {
         await login({ email, password });
       }
@@ -53,37 +66,51 @@ export function AuthPanel({
   }
 
   return (
-    <section className="mx-auto w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-6 shadow-sm">
+    <section className="w-full">
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-sm leading-6 text-[var(--muted)]">{subtitle}</p>
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
+          {title}
+        </h1>
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">{subtitle}</p>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => void signInDemo('customer')}
-          disabled={pending !== null}
-          className="rounded-xl bg-[var(--accent)] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {pending === 'customer' ? 'Signing in…' : 'Sign in as Demo Customer'}
-        </button>
-        <button
-          type="button"
-          onClick={() => void signInDemo('agent')}
-          disabled={pending !== null}
-          className="rounded-xl border border-[var(--line)] bg-white px-3 py-2.5 text-sm font-semibold transition hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {pending === 'agent' ? 'Signing in…' : 'Sign in as Demo Agent'}
-        </button>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <div>
+          <button
+            type="button"
+            onClick={() => void signInDemo('customer')}
+            disabled={pending !== null}
+            className="h-11 w-full rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pending === 'customer' ? 'Signing in…' : 'Sign in as Demo Customer'}
+          </button>
+          <p className="mt-1.5 text-center text-[11px] text-[var(--text-secondary)]">
+            {DEMO_CUSTOMER.name}
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={() => void signInDemo('agent')}
+            disabled={pending !== null}
+            className="h-11 w-full rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pending === 'agent' ? 'Signing in…' : 'Sign in as Demo Agent'}
+          </button>
+          <p className="mt-1.5 text-center text-[11px] text-[var(--text-secondary)]">
+            {DEMO_AGENT.name}
+          </p>
+        </div>
       </div>
 
-      <div className="mt-6 flex rounded-xl bg-[var(--background)] p-1">
+      <div className="mt-6 flex rounded-lg bg-[var(--surface-secondary)] p-1">
         <button
           type="button"
           onClick={() => setTab('signin')}
-          className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
-            tab === 'signin' ? 'bg-white shadow-sm' : 'text-[var(--muted)]'
+          className={`h-9 flex-1 rounded-md text-sm font-medium ${
+            tab === 'signin'
+              ? 'bg-white text-[var(--text)] shadow-[var(--shadow-sm)]'
+              : 'text-[var(--text-secondary)]'
           }`}
         >
           Sign in
@@ -91,55 +118,83 @@ export function AuthPanel({
         <button
           type="button"
           onClick={() => setTab('register')}
-          className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
-            tab === 'register' ? 'bg-white shadow-sm' : 'text-[var(--muted)]'
+          className={`h-9 flex-1 rounded-md text-sm font-medium ${
+            tab === 'register'
+              ? 'bg-white text-[var(--text)] shadow-[var(--shadow-sm)]'
+              : 'text-[var(--text-secondary)]'
           }`}
         >
           Register
         </button>
       </div>
 
-      <form className="mt-4 space-y-3" onSubmit={(event) => void handleSubmit(event)}>
+      <form
+        className="mt-4 space-y-3"
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+      >
         {tab === 'register' ? (
           <label className="block text-sm">
-            <span className="mb-1 block font-medium">Name</span>
+            <span className="mb-1.5 block font-medium">Name</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
               maxLength={100}
-              className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 outline-none focus:border-[var(--accent)]"
+              autoComplete="name"
+              className="h-11 w-full rounded-lg border border-[var(--border)] bg-white px-3 text-sm outline-none focus:border-[var(--primary)]"
             />
           </label>
         ) : null}
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Email</span>
+          <span className="mb-1.5 block font-medium">Email</span>
           <input
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
-            className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 outline-none focus:border-[var(--accent)]"
+            autoComplete="email"
+            className="h-11 w-full rounded-lg border border-[var(--border)] bg-white px-3 text-sm outline-none focus:border-[var(--primary)]"
           />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Password</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-            minLength={tab === 'register' ? 8 : 1}
-            className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 outline-none focus:border-[var(--accent)]"
-          />
+          <span className="mb-1.5 block font-medium">Password</span>
+          <span className="relative block">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              minLength={tab === 'register' ? 8 : 1}
+              autoComplete={tab === 'register' ? 'new-password' : 'current-password'}
+              className="h-11 w-full rounded-lg border border-[var(--border)] bg-white px-3 pr-11 text-sm outline-none focus:border-[var(--primary)]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((current) => !current)}
+              className="absolute top-1/2 right-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)]"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" strokeWidth={2} />
+              ) : (
+                <Eye className="h-4 w-4" strokeWidth={2} />
+              )}
+            </button>
+          </span>
         </label>
         {error ? (
-          <p className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>
+          <p
+            className="rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]"
+            role="alert"
+          >
+            {error}
+          </p>
         ) : null}
         <button
           type="submit"
           disabled={pending !== null}
-          className="w-full rounded-xl bg-[var(--foreground)] px-3 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-11 w-full rounded-md bg-[var(--text)] px-3 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending === 'form'
             ? tab === 'register'
@@ -150,6 +205,17 @@ export function AuthPanel({
               : 'Sign in'}
         </button>
       </form>
+      <p className="mt-4 text-center text-sm text-[var(--text-secondary)]">
+        {tab === 'register' ? (
+          <Link href="/login" className="font-medium text-[var(--primary-hover)]">
+            Already have an account? Sign in
+          </Link>
+        ) : (
+          <Link href="/register" className="font-medium text-[var(--primary-hover)]">
+            Need an account? Register
+          </Link>
+        )}
+      </p>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { AuthLayout } from '@/components/AuthLayout';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
 
@@ -15,25 +16,17 @@ export default function LoginPage() {
     }
   }, [loading, router, user]);
 
-  if (loading) {
+  if (loading || user) {
     return (
-      <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--muted)]">
-        Checking your session…
-      </main>
-    );
-  }
-
-  if (user) {
-    return (
-      <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--muted)]">
-        Redirecting…
+      <main className="grid min-h-screen place-items-center bg-white text-sm text-[var(--text-secondary)]">
+        {loading ? 'Checking your session…' : 'Redirecting…'}
       </main>
     );
   }
 
   return (
-    <main className="px-4 py-10">
-      <AuthPanel />
-    </main>
+    <AuthLayout>
+      <AuthPanel initialTab="signin" />
+    </AuthLayout>
   );
 }

@@ -21,7 +21,7 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
     page.getByRole('button', { name: /Resolved shipping follow-up/ }),
   ).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'RESOLVED', exact: true }).click();
+  await page.getByRole('button', { name: 'Resolved', exact: true }).click();
   if (LIVE_E2E) {
     await expect(
       page.getByRole('button', { name: /Billing question about last invoice/ }),
@@ -35,7 +35,7 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
     ).toHaveCount(0);
   }
 
-  await page.getByRole('button', { name: 'OPEN', exact: true }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await page
     .getByRole('button', { name: /Billing question about last invoice/ })
     .click();
@@ -47,15 +47,19 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
   await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
   await expect(page.getByText(/% confidence/)).toBeVisible();
   await expect(page.getByText(/cited KB sources/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve & Send' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Edit & Send' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Reject' })).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Approve', exact: true }),
+  ).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
 
   if (!LIVE_E2E) {
-    await expect(page.getByText('Account & Billing Support')).toBeVisible();
+    await expect(
+      page.getByText('Account & Billing Support').first(),
+    ).toBeVisible();
   }
 
-  await page.getByRole('button', { name: 'Approve & Send' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByText('APPROVED', { exact: true })).toBeVisible();
 
   const reply = uniqueLabel('E2E agent reply');
@@ -95,5 +99,7 @@ test('a new customer message marks a pending draft stale', async ({
   expect(sent.ok()).toBeTruthy();
 
   await expect(page.getByText('Stale draft')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve & Send' })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Approve', exact: true }),
+  ).toBeDisabled();
 });

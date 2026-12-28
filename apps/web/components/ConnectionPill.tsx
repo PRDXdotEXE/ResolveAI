@@ -8,10 +8,10 @@ const labels: Record<ConnectionState, string> = {
 };
 
 const styles: Record<ConnectionState, string> = {
-  connecting: 'bg-amber-50 text-amber-800 ring-amber-200',
-  live: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  reconnecting: 'bg-amber-50 text-amber-800 ring-amber-200',
-  offline: 'bg-rose-50 text-rose-800 ring-rose-200',
+  connecting: 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]',
+  live: 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]',
+  reconnecting: 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]',
+  offline: 'bg-[var(--danger-bg)] text-[#B91C1C] ring-[#FECACA]',
 };
 
 export function ConnectionPill({ state }: { state: ConnectionState }) {
@@ -22,11 +22,12 @@ export function ConnectionPill({ state }: { state: ConnectionState }) {
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           state === 'live'
-            ? 'bg-emerald-500'
+            ? 'bg-[var(--success)]'
             : state === 'offline'
-              ? 'bg-rose-500'
-              : 'bg-amber-500'
+              ? 'bg-[var(--danger)]'
+              : 'bg-[var(--warning)]'
         }`}
+        aria-hidden
       />
       {labels[state]}
     </span>

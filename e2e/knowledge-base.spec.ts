@@ -7,7 +7,8 @@ test.beforeEach(async ({ request }) => {
 
 test('agent can list, add, and delete a knowledge-base document', async ({ page }) => {
   await loginAsDemoAgent(page);
-  await page.getByRole('button', { name: 'Knowledge Base' }).click();
+  await page.getByRole('link', { name: 'Knowledge Base' }).click();
+  await expect(page).toHaveURL(/\/knowledge/);
 
   await expect(page.getByText('Refund Policy')).toBeVisible();
   await expect(page.getByText('Shipping & Delivery')).toBeVisible();

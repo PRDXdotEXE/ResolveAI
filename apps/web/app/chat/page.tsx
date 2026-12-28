@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Conversation, Message } from '@resolveai/shared';
+import { ChevronLeft, CircleCheck } from 'lucide-react';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
+import { Avatar } from '@/components/Avatar';
 import { Composer } from '@/components/Composer';
 import { ConnectionPill } from '@/components/ConnectionPill';
 import { MessageThread } from '@/components/MessageThread';
@@ -33,10 +35,7 @@ import {
   upsertConversation,
 } from '@/lib/thread-state';
 
-type PreviewMap = Record<
-  string,
-  { latest: Message | null; unread: number }
->;
+type PreviewMap = Record<string, { latest: Message | null; unread: number }>;
 
 export default function CustomerChatPage() {
   const { user, token, loading } = useAuth();
@@ -54,6 +53,7 @@ export default function CustomerChatPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [sending, setSending] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [showList, setShowList] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const messagesRef = useRef(messages);
@@ -75,7 +75,10 @@ export default function CustomerChatPage() {
       const entries = await Promise.all(
         items.map(async (conversation) => {
           try {
-            const detail = await api.conversations.getAllMessages(token, conversation.id);
+            const detail = await api.conversations.getAllMessages(
+              token,
+              conversation.id,
+            );
             return [
               conversation.id,
               {
@@ -251,7 +254,11 @@ export default function CustomerChatPage() {
         [conversationId]: { latest: message, unread: 0 },
       }));
     };
-    const onTypingStart = (event: { conversationId: string; userId: string; name: string }) => {
+    const onTypingStart = (event: {
+      conversationId: string;
+      userId: string;
+      name: string;
+    }) => {
       if (event.conversationId === conversationId && event.userId !== user.id) {
         setTypingName(event.name);
       }
@@ -428,31 +435,37 @@ export default function CustomerChatPage() {
   }
 
   return (
-    <main className="mx-auto flex h-[calc(100vh-4.5rem)] max-w-7xl flex-col px-3 py-3 sm:px-6">
-      <div className="grid min-h-0 flex-1 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--panel)] shadow-sm md:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-b border-[var(--line)] md:border-r md:border-b-0">
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
+    <main className="flex min-h-0 flex-1 bg-[var(--app-bg)]">
+      <div className="flex min-h-0 flex-1 overflow-hidden bg-white">
+        <aside
+          className={`min-h-0 w-full flex-col border-b border-[var(--border)] md:w-[300px] md:shrink-0 md:border-r md:border-b-0 ${
+            showList ? 'flex' : 'hidden md:flex'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
             <div>
-              <h1 className="font-semibold">Your conversations</h1>
-              <p className="text-xs text-[var(--muted)]">Customer chat</p>
+              <h1 className="whitespace-nowrap font-semibold">Your conversations</h1>
+              <p className="text-xs text-[var(--text-secondary)]">Customer chat</p>
             </div>
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white"
+              className="h-9 rounded-md bg-[var(--primary)] px-3 text-xs font-semibold text-white"
             >
               + New Conversation
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList && conversations.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-[var(--muted)]">Loading conversations…</p>
+              <p className="px-4 py-6 text-sm text-[var(--text-secondary)]">
+                Loading conversations…
+              </p>
             ) : listError ? (
-              <p className="m-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              <p className="m-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
                 {listError}
               </p>
             ) : conversations.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-[var(--muted)]">
+              <p className="px-4 py-6 text-sm text-[var(--text-secondary)]">
                 No conversations yet. Start one to reach an agent.
               </p>
             ) : (
@@ -462,30 +475,38 @@ export default function CustomerChatPage() {
                   <button
                     key={conversation.id}
                     type="button"
-                    onClick={() => setSelectedId(conversation.id)}
-                    className={`flex w-full flex-col gap-1 border-b border-[var(--line)] px-4 py-3 text-left ${
-                      selectedId === conversation.id ? 'bg-[var(--accent-soft)]' : 'hover:bg-white'
+                    onClick={() => {
+                      setSelectedId(conversation.id);
+                      setShowList(false);
+                    }}
+                    className={`flex w-full gap-3 border-b border-[var(--border)] px-3 py-3 text-left ${
+                      selectedId === conversation.id
+                        ? 'bg-[var(--primary-light)]'
+                        : 'hover:bg-[var(--surface-tertiary)]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium">
-                        {conversation.subject}
-                      </span>
-                      <ConversationStatusBadge status={conversation.status} />
-                    </div>
-                    <p className="truncate text-xs text-[var(--muted)]">
-                      {preview?.latest
-                        ? previewText(preview.latest.body)
-                        : 'Open to load the latest message'}
-                    </p>
-                    <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
-                      <span>{formatRelativeTime(conversation.updatedAt)}</span>
-                      {preview && preview.unread > 0 ? (
-                        <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-semibold text-white">
-                          {preview.unread}
+                    <Avatar label={conversation.subject} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold">
+                          {conversation.subject}
                         </span>
-                      ) : null}
-                    </div>
+                        <ConversationStatusBadge status={conversation.status} />
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-[var(--text-secondary)]">
+                        {preview?.latest
+                          ? previewText(preview.latest.body)
+                          : 'Open to load the latest message'}
+                      </span>
+                      <span className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                        <span>{formatRelativeTime(conversation.updatedAt)}</span>
+                        {preview && preview.unread > 0 ? (
+                          <span className="rounded-full bg-[var(--primary)] px-1.5 py-0.5 font-semibold text-white">
+                            {preview.unread} unread
+                          </span>
+                        ) : null}
+                      </span>
+                    </span>
                   </button>
                 );
               })
@@ -494,7 +515,7 @@ export default function CustomerChatPage() {
               <button
                 type="button"
                 onClick={() => void loadConversations(nextCursor)}
-                className="m-3 w-[calc(100%-1.5rem)] rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm font-medium"
+                className="m-3 h-10 w-[calc(100%-1.5rem)] rounded-md border border-[var(--border)] bg-white text-sm font-medium"
               >
                 Load more
               </button>
@@ -502,25 +523,48 @@ export default function CustomerChatPage() {
           </div>
         </aside>
 
-        <section className="flex min-h-0 flex-col">
+        <section
+          className={`min-h-0 min-w-0 flex-1 flex-col ${showList ? 'hidden md:flex' : 'flex'}`}
+        >
           {selected ? (
             <>
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-                <div>
-                  <h2 className="font-semibold">{selected.subject}</h2>
-                  <div className="mt-1 flex items-center gap-2">
-                    <ConversationStatusBadge status={selected.status} />
-                    <ConnectionPill state={connection} />
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowList(true)}
+                    className="grid h-9 w-9 place-items-center rounded-md text-[var(--text-secondary)] md:hidden"
+                    aria-label="Back to conversations"
+                  >
+                    <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold">{selected.subject}</h2>
+                    <div className="mt-1 flex items-center gap-2">
+                      <ConversationStatusBadge status={selected.status} />
+                      <ConnectionPill state={connection} />
+                    </div>
                   </div>
                 </div>
               </div>
+              {selected.status === 'RESOLVED' ? (
+                <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2 text-sm text-[var(--text-secondary)]">
+                  <CircleCheck
+                    className="h-4 w-4 text-[var(--success)]"
+                    strokeWidth={2}
+                    aria-hidden
+                  />
+                  This conversation is resolved. New messages stay closed until it is
+                  reopened.
+                </div>
+              ) : null}
               {threadError ? (
-                <p className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+                <p className="mx-4 mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
                   {threadError}
                 </p>
               ) : null}
               {loadingThread ? (
-                <div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">
+                <div className="flex flex-1 items-center justify-center text-sm text-[var(--text-secondary)]">
                   Loading messages…
                 </div>
               ) : (
@@ -529,6 +573,7 @@ export default function CustomerChatPage() {
                   currentUser={user}
                   typingName={typingName}
                   emptyLabel="No messages yet. Send the first one below."
+                  peerLabel="Support"
                 />
               )}
               <Composer
@@ -554,7 +599,7 @@ export default function CustomerChatPage() {
               />
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">
+            <div className="flex flex-1 items-center justify-center text-sm text-[var(--text-secondary)]">
               Select a conversation or start a new one.
             </div>
           )}

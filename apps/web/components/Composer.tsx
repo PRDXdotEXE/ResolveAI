@@ -1,5 +1,6 @@
 'use client';
 
+import { Send } from 'lucide-react';
 import { useEffect, useRef, type FormEvent } from 'react';
 
 export function Composer({
@@ -53,10 +54,14 @@ export function Composer({
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-t border-[var(--line)] bg-[var(--panel)] p-3 sm:p-4"
+      className="shrink-0 border-t border-[var(--border)] bg-white p-3"
     >
       <div className="flex items-end gap-2">
+        <label className="sr-only" htmlFor="composer-input">
+          {placeholder}
+        </label>
         <textarea
+          id="composer-input"
           value={value}
           onChange={(event) => handleChange(event.target.value)}
           onKeyDown={(event) => {
@@ -68,13 +73,14 @@ export function Composer({
           rows={2}
           disabled={disabled}
           placeholder={placeholder}
-          className="min-h-[3.25rem] flex-1 resize-none rounded-2xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-60"
+          className="min-h-11 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-2.5 text-sm leading-5 text-[var(--text)] outline-none focus:border-[var(--primary)] focus:bg-white disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-1.5 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] active:bg-[var(--primary-active)] disabled:cursor-not-allowed disabled:opacity-50"
         >
+          <Send className="h-4 w-4" strokeWidth={2} aria-hidden />
           {sendLabel}
         </button>
       </div>

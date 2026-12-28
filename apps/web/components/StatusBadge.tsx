@@ -1,50 +1,75 @@
+import type { ReactNode } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Circle,
+  Clock3,
+  Pencil,
+  X,
+} from 'lucide-react';
 import type { AiDraftStatus, ConversationStatus, UserRole } from '@resolveai/shared';
 
 const conversationStyles: Record<ConversationStatus, string> = {
-  OPEN: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  RESOLVED: 'bg-stone-100 text-stone-600 ring-stone-200',
+  OPEN: 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]',
+  RESOLVED:
+    'bg-[var(--surface-secondary)] text-[var(--text-secondary)] ring-[var(--border)]',
 };
 
 const draftStyles: Record<AiDraftStatus, string> = {
-  PENDING: 'bg-amber-50 text-amber-800 ring-amber-200',
-  STALE: 'bg-orange-50 text-orange-800 ring-orange-200',
-  APPROVED: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  EDITED: 'bg-sky-50 text-sky-800 ring-sky-200',
-  REJECTED: 'bg-rose-50 text-rose-800 ring-rose-200',
+  PENDING: 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]',
+  STALE: 'bg-[#FFF7ED] text-[#C2410C] ring-[#FDBA74]',
+  APPROVED: 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]',
+  EDITED: 'bg-[var(--info-bg)] text-[#0369A1] ring-[#BAE6FD]',
+  REJECTED: 'bg-[var(--danger-bg)] text-[#B91C1C] ring-[#FECACA]',
 };
 
 const roleStyles: Record<UserRole, string> = {
-  CUSTOMER: 'bg-sky-50 text-sky-800 ring-sky-200',
-  AGENT: 'bg-teal-50 text-teal-800 ring-teal-200',
-  ADMIN: 'bg-violet-50 text-violet-800 ring-violet-200',
+  CUSTOMER: 'bg-[var(--info-bg)] text-[#0369A1] ring-[#BAE6FD]',
+  AGENT:
+    'bg-[var(--primary-light)] text-[var(--primary-hover)] ring-[var(--ai-border)]',
+  ADMIN: 'bg-[var(--primary-subtle)] text-[#6D28D9] ring-[#DDD6FE]',
 };
 
-export function ConversationStatusBadge({ status }: { status: ConversationStatus }) {
+function Badge({ className, children }: { className: string; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ring-1 ${conversationStyles[status]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ${className}`}
     >
-      {status}
+      {children}
     </span>
+  );
+}
+
+export function ConversationStatusBadge({ status }: { status: ConversationStatus }) {
+  const Icon = status === 'OPEN' ? Circle : CheckCircle2;
+  return (
+    <Badge className={conversationStyles[status]}>
+      <Icon className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+      {status === 'OPEN' ? 'Open' : 'Resolved'}
+    </Badge>
   );
 }
 
 export function DraftStatusBadge({ status }: { status: AiDraftStatus }) {
+  const Icon =
+    status === 'PENDING'
+      ? Clock3
+      : status === 'STALE'
+        ? AlertTriangle
+        : status === 'APPROVED'
+          ? Check
+          : status === 'EDITED'
+            ? Pencil
+            : X;
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ring-1 ${draftStyles[status]}`}
-    >
+    <Badge className={draftStyles[status]}>
+      <Icon className="h-3 w-3" strokeWidth={2.25} aria-hidden />
       {status}
-    </span>
+    </Badge>
   );
 }
 
 export function RoleBadge({ role }: { role: UserRole }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase ring-1 ${roleStyles[role]}`}
-    >
-      {role}
-    </span>
-  );
+  return <Badge className={roleStyles[role]}>{role}</Badge>;
 }

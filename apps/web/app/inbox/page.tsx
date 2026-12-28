@@ -1,20 +1,30 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AiDraft, Conversation, Message } from '@resolveai/shared';
+import { ChevronLeft, Filter, PanelRight, Search } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import type { AiDraft, Conversation, DraftCitation, Message } from '@resolveai/shared';
+import { AIDraftCard } from '@/components/AIDraftCard';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
+import { Avatar } from '@/components/Avatar';
 import { Composer } from '@/components/Composer';
 import { ConnectionPill } from '@/components/ConnectionPill';
-import { DraftInspector } from '@/components/DraftInspector';
-import { KnowledgeBasePanel } from '@/components/KnowledgeBasePanel';
+import { DocumentPreview } from '@/components/DocumentPreview';
+import { IntelligencePanel } from '@/components/IntelligencePanel';
 import { MessageThread } from '@/components/MessageThread';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
 import { userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
+import {
+  matchesConversationQuery,
+  matchesInboxQueue,
+  matchesStatusFilter,
+  parseInboxQueue,
+  type InboxStatusFilter,
+} from '@/lib/inbox-filters';
 import {
   joinConversation,
   leaveConversation,
@@ -41,12 +51,38 @@ import {
   type InboxFilter,
 } from '@/lib/thread-state';
 
-const filters: InboxFilter[] = ['OPEN', 'RESOLVED', 'ALL'];
+const filters: Array<{ id: InboxFilter; label: string }> = [
+  { id: 'ALL', label: 'All' },
+  { id: 'OPEN', label: 'Open' },
+  { id: 'RESOLVED', label: 'Resolved' },
+];
 
-export default function AgentInboxPage() {
+export default function InboxPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="grid min-h-0 flex-1 place-items-center text-sm text-[var(--text-secondary)]">
+          Loading inbox…
+        </main>
+      }
+    >
+      <InboxKeyed />
+    </Suspense>
+  );
+}
+
+function InboxKeyed() {
+  const queue = parseInboxQueue(useSearchParams().get('queue'));
+  return <AgentInboxPage key={queue} />;
+}
+
+function AgentInboxPage() {
+  const searchParams = useSearchParams();
+  const queue = parseInboxQueue(searchParams.get('queue'));
   const { user, token, loading, loginDemo } = useAuth();
   const { socket, connection } = useResolveSocket(token);
-  const [filter, setFilter] = useState<InboxFilter>('OPEN');
+  const [filter, setFilter] = useState<InboxFilter>(queue === 'inbox' ? 'OPEN' : 'ALL');
+  const [query, setQuery] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -57,7 +93,9 @@ export default function AgentInboxPage() {
   >({});
   const [composer, setComposer] = useState('');
   const [typingName, setTypingName] = useState<string | null>(null);
-  const [tab, setTab] = useState<'draft' | 'kb'>('draft');
+  const [pane, setPane] = useState<'list' | 'thread'>('list');
+  const [intelOpen, setIntelOpen] = useState(false);
+  const [citation, setCitation] = useState<DraftCitation | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [threadError, setThreadError] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -79,6 +117,21 @@ export default function AgentInboxPage() {
     [conversations, selectedId],
   );
   const currentDraft = latestDraft(drafts);
+  const visibleConversations = useMemo(() => {
+    if (!user) {
+      return conversations;
+    }
+    return conversations.filter(
+      (conversation) =>
+        matchesInboxQueue(conversation, queue, user.id) &&
+        matchesStatusFilter(conversation, filter) &&
+        matchesConversationQuery(
+          conversation,
+          previews[conversation.id]?.latest?.body,
+          query,
+        ),
+    );
+  }, [conversations, filter, previews, query, queue, user]);
 
   const loadPreviews = useCallback(
     async (items: Conversation[]) => {
@@ -118,25 +171,39 @@ export default function AgentInboxPage() {
   );
 
   const loadConversations = useCallback(
-    async (cursor?: string, nextFilter: InboxFilter = filter) => {
-      if (!token) {
+    async (cursor?: string, nextFilter: InboxStatusFilter = filter) => {
+      if (!token || !user) {
         return;
       }
       await Promise.resolve();
       setLoadingList(true);
       setListError(null);
       try {
+        const serverStatus =
+          queue === 'assigned' || queue === 'unassigned' || nextFilter === 'ALL'
+            ? undefined
+            : nextFilter;
         const page = await api.conversations.list(token, {
           cursor,
           limit: 20,
-          status: nextFilter === 'ALL' ? undefined : nextFilter,
+          status: serverStatus,
         });
         setConversations((current) =>
           cursor ? [...current, ...page.conversations] : page.conversations,
         );
         setNextCursor(page.nextCursor);
         if (!cursor) {
-          setSelectedId((current) => current ?? page.conversations[0]?.id ?? null);
+          setSelectedId((current) => {
+            if (current) {
+              return current;
+            }
+            const first = page.conversations.find(
+              (conversation) =>
+                matchesInboxQueue(conversation, queue, user.id) &&
+                matchesStatusFilter(conversation, nextFilter),
+            );
+            return first?.id ?? null;
+          });
         }
         void loadPreviews(page.conversations);
       } catch (caught) {
@@ -145,7 +212,7 @@ export default function AgentInboxPage() {
         setLoadingList(false);
       }
     },
-    [filter, loadPreviews, token],
+    [filter, loadPreviews, queue, token, user],
   );
 
   const loadThread = useCallback(
@@ -457,7 +524,7 @@ export default function AgentInboxPage() {
   }
 
   async function handleApprove() {
-    if (!token || !currentDraft) {
+    if (!token || !currentDraft || acting) {
       return;
     }
     setActing(true);
@@ -474,7 +541,7 @@ export default function AgentInboxPage() {
   }
 
   async function handleEditAndSend(editedBody: string) {
-    if (!token || !currentDraft) {
+    if (!token || !currentDraft || acting) {
       return;
     }
     setActing(true);
@@ -493,7 +560,7 @@ export default function AgentInboxPage() {
   }
 
   async function handleReject() {
-    if (!token || !currentDraft) {
+    if (!token || !currentDraft || acting) {
       return;
     }
     setActing(true);
@@ -521,7 +588,7 @@ export default function AgentInboxPage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--muted)]">
+      <main className="grid min-h-0 flex-1 place-items-center text-sm text-[var(--text-secondary)]">
         Checking your session…
       </main>
     );
@@ -541,14 +608,14 @@ export default function AgentInboxPage() {
   if (!isAgentRole(user.role)) {
     return (
       <main className="mx-auto max-w-xl px-4 py-16">
-        <section className="rounded-3xl border border-[var(--line)] bg-[var(--panel)] p-6">
+        <section className="rounded-2xl border border-[var(--border)] bg-white p-6 shadow-[var(--shadow-sm)]">
           <h1 className="text-2xl font-semibold">Agent Inbox</h1>
-          <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+          <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
             The inbox is limited to agents and admins. You are signed in as a customer.
             Switch to the demo agent to review drafts and reply.
           </p>
           {listError ? (
-            <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+            <p className="mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
               {listError}
             </p>
           ) : null}
@@ -556,7 +623,7 @@ export default function AgentInboxPage() {
             type="button"
             onClick={() => void switchToDemoAgent()}
             disabled={switching}
-            className="mt-4 rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            className="mt-4 h-10 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
           >
             {switching ? 'Switching…' : 'Sign in as Demo Agent'}
           </button>
@@ -566,191 +633,207 @@ export default function AgentInboxPage() {
   }
 
   return (
-    <main className="mx-auto flex h-[calc(100vh-4.5rem)] max-w-[1600px] flex-col px-3 py-3 sm:px-4">
-      <div className="grid min-h-0 flex-1 overflow-hidden rounded-3xl border border-[var(--line)] bg-[var(--panel)] shadow-sm xl:grid-cols-[280px_minmax(0,1fr)_340px]">
-        <aside className="flex min-h-0 flex-col border-b border-[var(--line)] xl:border-r xl:border-b-0">
-          <div className="border-b border-[var(--line)] px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <h1 className="font-semibold">Inbox</h1>
-              <Link
-                href="/evals"
-                className="text-xs font-semibold text-[var(--accent-strong)]"
+    <main className="flex min-h-0 flex-1 bg-[var(--app-bg)]">
+      <aside
+        className={`min-h-0 w-full flex-col border-r border-[var(--border)] bg-white lg:w-[290px] lg:shrink-0 ${
+          pane === 'thread' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <div className="border-b border-[var(--border)] px-4 py-3">
+          <h1 className="text-lg font-semibold">Inbox</h1>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Manage customer conversations
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Search conversations</span>
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={2}
+                aria-hidden
+              />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search conversations"
+                className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-tertiary)] pr-3 pl-9 text-sm outline-none focus:border-[var(--primary)] focus:bg-white"
+              />
+            </label>
+            <button
+              type="button"
+              className="grid h-10 w-10 place-items-center rounded-lg border border-[var(--border)] text-[var(--text-secondary)]"
+              aria-label="Filter conversations"
+              onClick={() => {
+                const next =
+                  filter === 'OPEN'
+                    ? 'RESOLVED'
+                    : filter === 'RESOLVED'
+                      ? 'ALL'
+                      : 'OPEN';
+                setFilter(next);
+                setSelectedId(null);
+                void loadConversations(undefined, next);
+              }}
+            >
+              <Filter className="h-4 w-4" strokeWidth={2} />
+            </button>
+          </div>
+          <div className="mt-2 flex gap-1" aria-label="Conversation status">
+            {filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={filter === item.id}
+                onClick={() => {
+                  setFilter(item.id);
+                  setSelectedId(null);
+                  void loadConversations(undefined, item.id);
+                }}
+                className={`h-8 rounded-md px-2.5 text-xs font-semibold ${
+                  filter === item.id
+                    ? 'bg-[var(--primary)] text-white'
+                    : 'bg-white text-[var(--text-secondary)] ring-1 ring-[var(--border)]'
+                }`}
               >
-                Evals
-              </Link>
-            </div>
-            <div className="mt-2 flex gap-1">
-              {filters.map((item) => (
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {loadingList && conversations.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-[var(--text-secondary)]">
+              Loading queue…
+            </p>
+          ) : listError ? (
+            <p className="m-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+              {listError}
+            </p>
+          ) : visibleConversations.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-[var(--text-secondary)]">
+              No conversations in this filter.
+            </p>
+          ) : (
+            visibleConversations.map((conversation) => {
+              const preview = previews[conversation.id];
+              const active = selectedId === conversation.id;
+              return (
                 <button
-                  key={item}
+                  key={conversation.id}
                   type="button"
                   onClick={() => {
-                    setFilter(item);
-                    setSelectedId(null);
-                    void loadConversations(undefined, item);
+                    setSelectedId(conversation.id);
+                    setPane('thread');
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                    filter === item
-                      ? 'bg-[var(--accent)] text-white'
-                      : 'bg-white text-[var(--muted)] ring-1 ring-[var(--line)]'
+                  className={`flex w-full gap-3 border-b border-[var(--border)] px-3 py-3 text-left ${
+                    active
+                      ? 'bg-[var(--primary-light)] shadow-[inset_0_0_0_1px_var(--ai-border)]'
+                      : 'hover:bg-[var(--surface-tertiary)]'
                   }`}
                 >
-                  {item}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {loadingList && conversations.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-[var(--muted)]">Loading queue…</p>
-            ) : listError ? (
-              <p className="m-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                {listError}
-              </p>
-            ) : conversations.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-[var(--muted)]">
-                No conversations in this filter.
-              </p>
-            ) : (
-              conversations.map((conversation) => {
-                const preview = previews[conversation.id];
-                return (
-                  <button
-                    key={conversation.id}
-                    type="button"
-                    onClick={() => setSelectedId(conversation.id)}
-                    className={`flex w-full flex-col gap-1 border-b border-[var(--line)] px-4 py-3 text-left ${
-                      selectedId === conversation.id
-                        ? 'bg-[var(--accent-soft)]'
-                        : 'hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium">
+                  <Avatar label={conversation.subject} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold">
                         {conversation.subject}
                       </span>
-                      <ConversationStatusBadge status={conversation.status} />
-                    </div>
-                    <p className="truncate text-xs text-[var(--muted)]">
+                      <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
+                        {formatRelativeTime(conversation.updatedAt)}
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-[var(--text-secondary)]">
                       {preview?.latest
                         ? previewText(preview.latest.body)
                         : 'Open to load the latest message'}
-                    </p>
-                    <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
-                      <span>{formatRelativeTime(conversation.updatedAt)}</span>
+                    </span>
+                    <span className="mt-1.5 flex items-center justify-between gap-2">
+                      <ConversationStatusBadge status={conversation.status} />
                       {preview && preview.unread > 0 ? (
-                        <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-semibold text-white">
-                          {preview.unread}
+                        <span className="rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                          {preview.unread} unread
                         </span>
                       ) : null}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-            {nextCursor ? (
-              <button
-                type="button"
-                onClick={() => void loadConversations(nextCursor)}
-                className="m-3 w-[calc(100%-1.5rem)] rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm font-medium"
-              >
-                Load more
-              </button>
-            ) : null}
-          </div>
-        </aside>
+                    </span>
+                  </span>
+                </button>
+              );
+            })
+          )}
+          {nextCursor ? (
+            <button
+              type="button"
+              onClick={() => void loadConversations(nextCursor)}
+              className="m-3 h-10 w-[calc(100%-1.5rem)] rounded-md border border-[var(--border)] bg-white text-sm font-medium"
+            >
+              Load more
+            </button>
+          ) : null}
+        </div>
+      </aside>
 
-        <section className="flex min-h-0 flex-col border-b border-[var(--line)] xl:border-r xl:border-b-0">
-          {selected ? (
-            <>
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-3">
-                <div>
-                  <h2 className="font-semibold">{selected.subject}</h2>
-                  <div className="mt-1 flex items-center gap-2">
+      <section
+        className={`min-h-0 min-w-0 flex-1 flex-col bg-white ${
+          pane === 'list' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        {selected ? (
+          <>
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPane('list')}
+                  className="grid h-9 w-9 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] lg:hidden"
+                  aria-label="Back to conversations"
+                >
+                  <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+                </button>
+                <Avatar label={selected.subject} size={36} />
+                <div className="min-w-0">
+                  <h2 className="truncate font-semibold">{selected.subject}</h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <ConversationStatusBadge status={selected.status} />
                     <ConnectionPill state={connection} />
                   </div>
                 </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIntelOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[var(--border)] bg-white px-2.5 text-xs font-semibold xl:hidden"
+                >
+                  <PanelRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  Sources
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleStatusToggle()}
-                  className="rounded-xl border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="h-9 rounded-md border border-[var(--border)] bg-white px-3 text-xs font-semibold"
                 >
-                  Mark {selected.status === 'OPEN' ? 'RESOLVED' : 'OPEN'}
+                  {selected.status === 'OPEN' ? 'Resolve' : 'Reopen'}
                 </button>
               </div>
-              {threadError ? (
-                <p className="mx-4 mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
-                  {threadError}
-                </p>
-              ) : null}
-              {loadingThread ? (
-                <div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">
-                  Loading thread…
-                </div>
-              ) : (
-                <MessageThread
-                  messages={selectedId ? messages : []}
-                  currentUser={user}
-                  typingName={typingName}
-                  emptyLabel="No messages in this conversation yet."
-                />
-              )}
-              <Composer
-                value={composer}
-                onChange={setComposer}
-                onSend={() => void handleSend()}
-                onTyping={(typing) => {
-                  if (!socket || !selectedId) {
-                    return;
-                  }
-                  if (typing) {
-                    startTyping(socket, selectedId);
-                  } else {
-                    stopTyping(socket, selectedId);
-                  }
-                }}
-                disabled={sending}
-                placeholder="Write a manual reply…"
-                sendLabel="Reply"
-              />
-            </>
-          ) : (
-            <div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">
-              Select a conversation from the queue.
             </div>
-          )}
-        </section>
-
-        <aside className="flex min-h-0 flex-col">
-          <div className="flex border-b border-[var(--line)] p-2">
-            <button
-              type="button"
-              onClick={() => setTab('draft')}
-              className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${
-                tab === 'draft'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                  : ''
-              }`}
-            >
-              AI Draft
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('kb')}
-              className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold ${
-                tab === 'kb'
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent-strong)]'
-                  : ''
-              }`}
-            >
-              Knowledge Base
-            </button>
-          </div>
-          {tab === 'kb' ? (
-            <KnowledgeBasePanel token={token} />
-          ) : selected ? (
-            <DraftInspector
+            {threadError ? (
+              <p className="mx-4 mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+                {threadError}
+              </p>
+            ) : null}
+            {loadingThread ? (
+              <div className="flex flex-1 items-center justify-center text-sm text-[var(--text-secondary)]">
+                Loading thread…
+              </div>
+            ) : (
+              <MessageThread
+                messages={selectedId ? messages : []}
+                currentUser={user}
+                typingName={typingName}
+                emptyLabel="No messages in this conversation yet."
+                peerLabel={selected.subject}
+              />
+            )}
+            <AIDraftCard
               key={currentDraft?.id ?? 'none'}
               draft={currentDraft}
               generating={generating}
@@ -761,14 +844,72 @@ export default function AgentInboxPage() {
               onApprove={() => void handleApprove()}
               onEditAndSend={(editedBody) => void handleEditAndSend(editedBody)}
               onReject={() => void handleReject()}
+              onOpenCitation={setCitation}
             />
-          ) : (
-            <p className="p-4 text-sm text-[var(--muted)]">
-              Select a conversation to generate and review an AI draft.
-            </p>
-          )}
-        </aside>
-      </div>
+            <Composer
+              value={composer}
+              onChange={setComposer}
+              onSend={() => void handleSend()}
+              onTyping={(typing) => {
+                if (!socket || !selectedId) {
+                  return;
+                }
+                if (typing) {
+                  startTyping(socket, selectedId);
+                } else {
+                  stopTyping(socket, selectedId);
+                }
+              }}
+              disabled={sending}
+              placeholder="Write a manual reply…"
+              sendLabel="Reply"
+            />
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center px-6 text-sm text-[var(--text-secondary)]">
+            Select a conversation from the queue.
+          </div>
+        )}
+      </section>
+
+      <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-[var(--border)] xl:flex">
+        <IntelligencePanel
+          token={token}
+          draft={currentDraft}
+          conversation={selected}
+          messages={messages}
+          conversations={conversations}
+        />
+      </aside>
+
+      {intelOpen ? (
+        <div className="fixed inset-0 z-30 xl:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-slate-900/40"
+            aria-label="Close sources"
+            onClick={() => setIntelOpen(false)}
+          />
+          <div className="absolute inset-y-0 right-0 flex w-[min(100%,320px)] flex-col border-l border-[var(--border)] bg-white shadow-[var(--shadow-card)]">
+            <IntelligencePanel
+              token={token}
+              draft={currentDraft}
+              conversation={selected}
+              messages={messages}
+              conversations={conversations}
+              onClose={() => setIntelOpen(false)}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <DocumentPreview
+        open={citation !== null}
+        title={citation?.documentTitle ?? ''}
+        body={citation?.excerpt ?? ''}
+        meta={citation ? `Chunk ${citation.chunkId}` : null}
+        onClose={() => setCitation(null)}
+      />
     </main>
   );
 }
