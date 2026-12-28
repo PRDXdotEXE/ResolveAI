@@ -18,6 +18,12 @@ coverage
 apps/api/generated
 apps/api/src/generated
 
+# Playwright
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
 # Logs and OS
 *.log
 npm-debug.log*

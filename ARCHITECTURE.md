@@ -97,3 +97,14 @@ The inbox can already draft grounded replies, but there was no repeatable way to
 
 **Trade-offs**
 Running evals synchronously keeps the API small and returns a completed run in one request, at the cost of a longer POST while Gemini scores each case. An LLM judge adds groundedness and relevance signals that string matching cannot, but it also adds cost and some score variance. Deterministic citation and refusal checks remain the pass/fail floor so a generous judge cannot hide a missing citation or a missed refusal.
+
+### Entry #7 — Deterministic Playwright flows, a live load script, and production migrate/seed
+
+**Problem**
+The product loop is clickable, but interviewers still need a way to replay the customer, agent, knowledge-base, and eval flows without a Gemini key, plus a production-safe migrate/seed path and a concurrency harness whose metrics helpers are themselves tested.
+
+**Decision**
+`pnpm test:e2e` starts an in-memory Express + Socket.IO stub and the Next.js app, then drives the real UI. `E2E_LIVE=1` points the same specs at a local seeded stack. `pnpm test:load` talks to a live API over REST and Socket.IO and prints latency percentiles from helpers covered by Vitest. Production deploys use `pnpm db:deploy` (`prisma migrate deploy`) and the existing idempotent `pnpm db:seed`.
+
+**Trade-offs**
+The stub keeps CI independent of Docker and Gemini, at the cost of not exercising pgvector or live model output. The load script measures a real process, so its numbers are environment-specific and are not checked into the README.
