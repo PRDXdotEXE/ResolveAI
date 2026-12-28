@@ -14,6 +14,11 @@ import {
   MeResponseSchema,
   RejectDraftResponseSchema,
   UpdateConversationStatusResponseSchema,
+  CreateEvalCaseResponseSchema,
+  CreateEvalRunResponseSchema,
+  EvalCaseListResponseSchema,
+  EvalRunDetailResponseSchema,
+  EvalRunListResponseSchema,
   type ApproveDraftResponse,
   type AuthResponse,
   type ConversationDetailQuery,
@@ -41,6 +46,13 @@ import {
   type RejectDraftRequest,
   type RejectDraftResponse,
   type UpdateConversationStatusResponse,
+  type CreateEvalCaseRequest,
+  type CreateEvalCaseResponse,
+  type CreateEvalRunRequest,
+  type CreateEvalRunResponse,
+  type EvalCaseListResponse,
+  type EvalRunDetailResponse,
+  type EvalRunListResponse,
 } from '@resolveai/shared';
 import { getApiBaseUrl } from './config';
 import { ApiClientError, parseApiErrorBody } from './errors';
@@ -325,6 +337,45 @@ export const api = {
       input: RejectDraftRequest = {},
     ): Promise<RejectDraftResponse> {
       return request(`/api/drafts/${draftId}/reject`, RejectDraftResponseSchema, {
+        method: 'POST',
+        token,
+        body: input,
+      });
+    },
+  },
+  evals: {
+    listCases(token: string): Promise<EvalCaseListResponse> {
+      return request('/api/evals/cases', EvalCaseListResponseSchema, { token });
+    },
+    createCase(
+      token: string,
+      input: CreateEvalCaseRequest,
+    ): Promise<CreateEvalCaseResponse> {
+      return request('/api/evals/cases', CreateEvalCaseResponseSchema, {
+        method: 'POST',
+        token,
+        body: input,
+      });
+    },
+    deleteCase(token: string, caseId: string): Promise<void> {
+      return request(`/api/evals/cases/${caseId}`, null, {
+        method: 'DELETE',
+        token,
+      });
+    },
+    listRuns(token: string): Promise<EvalRunListResponse> {
+      return request('/api/evals/runs', EvalRunListResponseSchema, { token });
+    },
+    getRun(token: string, runId: string): Promise<EvalRunDetailResponse> {
+      return request(`/api/evals/runs/${runId}`, EvalRunDetailResponseSchema, {
+        token,
+      });
+    },
+    createRun(
+      token: string,
+      input: CreateEvalRunRequest = {},
+    ): Promise<CreateEvalRunResponse> {
+      return request('/api/evals/runs', CreateEvalRunResponseSchema, {
         method: 'POST',
         token,
         body: input,

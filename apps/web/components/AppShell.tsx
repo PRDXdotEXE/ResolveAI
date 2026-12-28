@@ -11,7 +11,7 @@ const links = [
   { href: '/', label: 'Home' },
   { href: '/chat', label: 'Chat' },
   { href: '/inbox', label: 'Inbox' },
-  { href: '/eval', label: 'Eval' },
+  { href: '/evals', label: 'Evals' },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -22,7 +22,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color:var(--panel)]/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-semibold tracking-tight"
+          >
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--accent)] text-sm text-white">
               R
             </span>

@@ -52,6 +52,32 @@ describe('typed API client', () => {
     } satisfies Partial<ApiClientError>);
   });
 
+  it('lists eval cases through the typed client', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(200, {
+          cases: [
+            {
+              id: 'case_1',
+              name: 'Refund window',
+              question: 'Can I get a refund?',
+              expectedBehavior: 'ANSWER',
+              expectedDocTitle: 'Refund Policy',
+              expectedKeyPoints: ['14 days'],
+              createdAt: '2026-12-28T10:00:00.000Z',
+              updatedAt: '2026-12-28T10:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    );
+
+    const result = await api.evals.listCases('jwt-token');
+    expect(result.cases).toHaveLength(1);
+    expect(result.cases[0]?.expectedDocTitle).toBe('Refund Policy');
+  });
+
   it('accepts a 503 health payload as a typed status card', async () => {
     vi.stubGlobal(
       'fetch',

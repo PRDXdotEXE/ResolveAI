@@ -9,16 +9,16 @@ import type {
 const EMBEDDING_DIMS = 768;
 
 export type FakeAiOptions = {
-  generate?: (
-    prompt: string,
-    signal?: AbortSignal,
-  ) => Promise<unknown> | unknown;
+  generate?: (prompt: string, signal?: AbortSignal) => Promise<unknown> | unknown;
   embed?: (text: string) => number[];
   timeoutMs?: number;
   topK?: number;
   minSimilarity?: number;
   draftRateLimit?: { limit: number; windowMs: number };
   kbRateLimit?: { limit: number; windowMs: number };
+  evalRateLimit?: { limit: number; windowMs: number };
+  chatModel?: string;
+  embeddingModel?: string;
 };
 
 export function createFakeAiRuntime(options: FakeAiOptions = {}): AiRuntime {
@@ -28,8 +28,11 @@ export function createFakeAiRuntime(options: FakeAiOptions = {}): AiRuntime {
     timeoutMs: options.timeoutMs ?? 15_000,
     topK: options.topK ?? 4,
     minSimilarity: options.minSimilarity ?? 0.35,
+    chatModel: options.chatModel ?? 'fake-gemini',
+    embeddingModel: options.embeddingModel ?? 'fake-embedding',
     draftRateLimit: options.draftRateLimit ?? { limit: 30, windowMs: 60_000 },
     kbRateLimit: options.kbRateLimit ?? { limit: 30, windowMs: 60_000 },
+    evalRateLimit: options.evalRateLimit ?? { limit: 30, windowMs: 60_000 },
   };
 }
 
@@ -50,9 +53,7 @@ export function createFakeLlmProvider(
     async generateDraft(prompt, signal) {
       throwIfAborted(signal);
       const started = Date.now();
-      const raw = generate
-        ? await generate(prompt, signal)
-        : defaultGenerate(prompt);
+      const raw = generate ? await generate(prompt, signal) : defaultGenerate(prompt);
       throwIfAborted(signal);
       return {
         raw,
@@ -93,6 +94,21 @@ function stem(token: string): string {
 }
 
 function defaultGenerate(prompt: string): unknown {
+  if (prompt.includes('EVAL_JUDGE')) {
+    const expectedRefuse = /Expected behavior:\s*REFUSE/i.test(prompt);
+    const actualRefuse = /Assistant refused:\s*yes/i.test(prompt);
+    const refusalAligned = expectedRefuse === actualRefuse;
+    return {
+      groundednessScore: refusalAligned ? 0.92 : 0.25,
+      relevanceScore: refusalAligned ? 0.9 : 0.3,
+      judgeReasoning: refusalAligned
+        ? expectedRefuse
+          ? 'The assistant correctly refused an out-of-scope question.'
+          : 'The reply stayed grounded in the cited knowledge-base policy.'
+        : 'The assistant behavior did not match the expected answer or refusal.',
+    };
+  }
+
   const chunkIds = [...prompt.matchAll(/id=([A-Za-z0-9_:-]+)/g)].map(
     (match) => match[1] ?? '',
   );

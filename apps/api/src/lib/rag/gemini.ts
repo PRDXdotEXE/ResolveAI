@@ -1,14 +1,13 @@
 import { AppError } from '../errors.js';
 import { isAbortError } from './timeout.js';
-import type {
-  EmbeddingProvider,
-  LlmGenerationResult,
-  LlmProvider,
-} from './types.js';
+import type { EmbeddingProvider, LlmGenerationResult, LlmProvider } from './types.js';
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const EMBEDDING_DIMS = 768;
 const MAX_RETRIES = 2;
+
+export const DEFAULT_GEMINI_CHAT_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001';
 
 export type GeminiClientOptions = {
   apiKey: string;
@@ -23,11 +22,11 @@ export function createGeminiProviders(options: GeminiClientOptions): {
   embeddings: EmbeddingProvider;
 } {
   const chatModel =
-    options.chatModel ?? process.env.GEMINI_CHAT_MODEL ?? 'gemini-2.5-flash';
+    options.chatModel ?? process.env.GEMINI_CHAT_MODEL ?? DEFAULT_GEMINI_CHAT_MODEL;
   const embeddingModel =
     options.embeddingModel ??
     process.env.GEMINI_EMBEDDING_MODEL ??
-    'text-embedding-004';
+    DEFAULT_GEMINI_EMBEDDING_MODEL;
   const timeoutMs = options.timeoutMs ?? readTimeout();
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -179,15 +178,10 @@ function extractCandidateText(payload: unknown): string {
 }
 
 function readBatchEmbeddings(payload: unknown): number[][] {
-  const embeddings = (
-    payload as { embeddings?: Array<{ values?: number[] }> }
-  ).embeddings;
+  const embeddings = (payload as { embeddings?: Array<{ values?: number[] }> })
+    .embeddings;
   if (!Array.isArray(embeddings)) {
-    throw new AppError(
-      502,
-      'AI_INVALID_RESPONSE',
-      'Gemini returned no embeddings',
-    );
+    throw new AppError(502, 'AI_INVALID_RESPONSE', 'Gemini returned no embeddings');
   }
 
   return embeddings.map((embedding) => {

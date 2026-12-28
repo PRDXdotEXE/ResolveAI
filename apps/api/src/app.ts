@@ -9,6 +9,7 @@ import type { AiRuntime } from './lib/rag/types.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createConversationsRouter } from './routes/conversations.js';
 import { createDraftsRouter } from './routes/drafts.js';
+import { createEvalsRouter } from './routes/evals.js';
 import { createHealthRouter } from './routes/health.js';
 import { createKbRouter } from './routes/kb.js';
 
@@ -29,6 +30,7 @@ export function createApp(
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/conversations', createConversationsRouter(db, getIo));
   app.use('/api/kb', createKbRouter(db, ai));
+  app.use('/api/evals', createEvalsRouter(db, ai));
   app.use('/api', createDraftsRouter(db, ai, getIo));
   app.use(notFoundHandler);
   app.use(errorHandler);

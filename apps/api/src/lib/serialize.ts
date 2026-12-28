@@ -3,6 +3,10 @@ import {
   EditSummarySchema,
   type AiDraft,
   type Conversation,
+  type EvalCase,
+  type EvalCaseResult,
+  type EvalRunDetail,
+  type EvalRunSummary,
   type KbDocument,
   type Message,
   type PublicUser,
@@ -10,6 +14,8 @@ import {
 import type {
   AiDraftStatus,
   ConversationStatus,
+  EvalExpectedBehavior,
+  EvalRunStatus,
   Role,
 } from '../generated/prisma/enums.js';
 
@@ -126,6 +132,141 @@ export function serializeDraft(draft: DraftRecord): AiDraft {
     reviewedById: draft.reviewedById,
     reviewedAt: draft.reviewedAt ? draft.reviewedAt.toISOString() : null,
     createdAt: draft.createdAt.toISOString(),
+  };
+}
+
+type EvalCaseRecord = {
+  id: string;
+  name: string;
+  question: string;
+  expectedBehavior: EvalExpectedBehavior;
+  expectedDocTitle: string | null;
+  expectedKeyPoints: string[];
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type EvalRunRecord = {
+  id: string;
+  promptVersion: string;
+  chatModel: string;
+  embeddingModel: string;
+  status: EvalRunStatus;
+  totalCases: number;
+  passedCases: number;
+  avgGroundedness: number | null;
+  avgRelevance: number | null;
+  citationAccuracy: number | null;
+  refusalAccuracy: number | null;
+  avgLatencyMs: number | null;
+  p95LatencyMs: number | null;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCostUsd: number;
+  createdById: string;
+  createdAt: Date;
+  completedAt: Date | null;
+};
+
+type EvalCaseResultRecord = {
+  id: string;
+  runId: string;
+  caseId: string;
+  draftReply: string;
+  shouldRefuse: boolean;
+  confidence: number;
+  citations: unknown;
+  groundednessScore: number | null;
+  relevanceScore: number | null;
+  citationCorrect: boolean;
+  refusalCorrect: boolean;
+  judgeReasoning: string | null;
+  passed: boolean;
+  latencyMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedCostUsd: number;
+  error: string | null;
+};
+
+export function serializeEvalCase(evalCase: EvalCaseRecord): EvalCase {
+  return {
+    id: evalCase.id,
+    name: evalCase.name,
+    question: evalCase.question,
+    expectedBehavior: evalCase.expectedBehavior,
+    expectedDocTitle: evalCase.expectedDocTitle,
+    expectedKeyPoints: evalCase.expectedKeyPoints,
+    createdAt: evalCase.createdAt.toISOString(),
+    updatedAt: evalCase.updatedAt.toISOString(),
+  };
+}
+
+export function serializeEvalRunSummary(run: EvalRunRecord): EvalRunSummary {
+  return {
+    id: run.id,
+    promptVersion: run.promptVersion,
+    chatModel: run.chatModel,
+    embeddingModel: run.embeddingModel,
+    status: run.status,
+    totalCases: run.totalCases,
+    passedCases: run.passedCases,
+    avgGroundedness: run.avgGroundedness,
+    avgRelevance: run.avgRelevance,
+    citationAccuracy: run.citationAccuracy,
+    refusalAccuracy: run.refusalAccuracy,
+    avgLatencyMs: run.avgLatencyMs,
+    p95LatencyMs: run.p95LatencyMs,
+    totalInputTokens: run.totalInputTokens,
+    totalOutputTokens: run.totalOutputTokens,
+    estimatedCostUsd: run.estimatedCostUsd,
+    createdById: run.createdById,
+    createdAt: run.createdAt.toISOString(),
+    completedAt: run.completedAt ? run.completedAt.toISOString() : null,
+  };
+}
+
+export function serializeEvalCaseResult(
+  result: EvalCaseResultRecord,
+  evalCase: EvalCaseRecord,
+): EvalCaseResult {
+  const citations = DraftCitationSchema.array().safeParse(result.citations);
+  return {
+    id: result.id,
+    runId: result.runId,
+    caseId: result.caseId,
+    caseName: evalCase.name,
+    question: evalCase.question,
+    expectedBehavior: evalCase.expectedBehavior,
+    expectedDocTitle: evalCase.expectedDocTitle,
+    expectedKeyPoints: evalCase.expectedKeyPoints,
+    draftReply: result.draftReply,
+    shouldRefuse: result.shouldRefuse,
+    confidence: result.confidence,
+    citations: citations.success ? citations.data : [],
+    groundednessScore: result.groundednessScore,
+    relevanceScore: result.relevanceScore,
+    citationCorrect: result.citationCorrect,
+    refusalCorrect: result.refusalCorrect,
+    judgeReasoning: result.judgeReasoning,
+    passed: result.passed,
+    latencyMs: result.latencyMs,
+    inputTokens: result.inputTokens,
+    outputTokens: result.outputTokens,
+    estimatedCostUsd: result.estimatedCostUsd,
+    error: result.error,
+  };
+}
+
+export function serializeEvalRunDetail(
+  run: EvalRunRecord,
+  results: Array<{ result: EvalCaseResultRecord; evalCase: EvalCaseRecord }>,
+): EvalRunDetail {
+  return {
+    ...serializeEvalRunSummary(run),
+    results: results.map(({ result, evalCase }) =>
+      serializeEvalCaseResult(result, evalCase),
+    ),
   };
 }
 

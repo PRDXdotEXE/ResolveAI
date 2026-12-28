@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/auth.js';
+import { GOLDEN_EVAL_CASES } from '../src/lib/evals/goldenCases.js';
 import { chunkText } from '../src/lib/rag/chunk.js';
 import { createGeminiProviders } from '../src/lib/rag/gemini.js';
 import { toVectorLiteral } from '../src/lib/rag/similarity.js';
@@ -157,17 +158,18 @@ async function main(): Promise<void> {
   });
 
   await seedKnowledgeBase();
+  await seedEvalCases();
 
-  console.log('Seeded demo customer, demo agent, sample conversation, and KB docs.');
+  console.log(
+    'Seeded demo customer, demo agent, sample conversation, KB docs, and golden eval cases.',
+  );
   console.log('  customer: casey@resolveai.demo');
   console.log('  agent:    alex@resolveai.demo');
 }
 
 async function seedKnowledgeBase(): Promise<void> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const embeddings = apiKey
-    ? createGeminiProviders({ apiKey }).embeddings
-    : undefined;
+  const embeddings = apiKey ? createGeminiProviders({ apiKey }).embeddings : undefined;
 
   for (const sample of SAMPLE_DOCUMENTS) {
     const document = await prisma.kbDocument.upsert({
@@ -185,11 +187,12 @@ async function seedKnowledgeBase(): Promise<void> {
       },
     });
 
-    await prisma.kbChunk.deleteMany({ where: { documentId: document.id } });
     const chunks = chunkText(sample.content);
     const vectors = embeddings
       ? await embeddings.embed(chunks.map((chunk) => chunk.content))
       : [];
+
+    await prisma.kbChunk.deleteMany({ where: { documentId: document.id } });
 
     for (const [index, chunk] of chunks.entries()) {
       const created = await prisma.kbChunk.create({
@@ -209,6 +212,29 @@ async function seedKnowledgeBase(): Promise<void> {
         `;
       }
     }
+  }
+}
+
+async function seedEvalCases(): Promise<void> {
+  for (const golden of GOLDEN_EVAL_CASES) {
+    await prisma.evalCase.upsert({
+      where: { id: golden.id },
+      update: {
+        name: golden.name,
+        question: golden.question,
+        expectedBehavior: golden.expectedBehavior,
+        expectedDocTitle: golden.expectedDocTitle,
+        expectedKeyPoints: golden.expectedKeyPoints,
+      },
+      create: {
+        id: golden.id,
+        name: golden.name,
+        question: golden.question,
+        expectedBehavior: golden.expectedBehavior,
+        expectedDocTitle: golden.expectedDocTitle,
+        expectedKeyPoints: golden.expectedKeyPoints,
+      },
+    });
   }
 }
 

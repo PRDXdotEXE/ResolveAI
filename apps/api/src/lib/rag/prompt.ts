@@ -14,6 +14,7 @@ export function buildDraftPrompt(input: {
   messages: PromptMessage[];
   latestCustomerMessage: string;
   chunks: PromptChunk[];
+  promptVersion?: string;
 }): string {
   const history = input.messages
     .map((message) => `${message.role}: ${message.body}`)
@@ -36,6 +37,7 @@ export function buildDraftPrompt(input: {
     'confidence (number 0..1), needsHuman (boolean), refusalReason (string|null).',
     'citation.chunkId MUST be one of the provided chunk ids.',
     '',
+    ...(input.promptVersion ? [`Prompt version: ${input.promptVersion}`] : []),
     `Conversation subject: ${input.subject}`,
     'Recent messages:',
     history || '(none)',
