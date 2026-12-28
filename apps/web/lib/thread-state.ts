@@ -20,7 +20,30 @@ export function applyIncomingMessage(
   messages: Message[],
   incoming: Message,
 ): Message[] {
-  return mergeMessagesById(messages, [incoming]);
+  const withoutMatchingPending =
+    incoming.clientMessageId && !incoming.id.startsWith('pending:')
+      ? messages.filter(
+          (message) =>
+            !(
+              message.id.startsWith('pending:') &&
+              message.clientMessageId === incoming.clientMessageId
+            ),
+        )
+      : messages;
+  return mergeMessagesById(withoutMatchingPending, [incoming]);
+}
+
+export function createRequestGate() {
+  let current = 0;
+  return {
+    next(): number {
+      current += 1;
+      return current;
+    },
+    isCurrent(id: number): boolean {
+      return id === current;
+    },
+  };
 }
 
 export function applyReadReceipt(

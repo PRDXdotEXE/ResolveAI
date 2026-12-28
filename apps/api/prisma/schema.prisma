@@ -149,7 +149,6 @@ model EvalCase {
   expectedKeyPoints String[]
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
-  results           EvalCaseResult[]
 }
 
 model EvalRun {
@@ -183,7 +182,11 @@ model EvalCaseResult {
   runId             String
   run               EvalRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
   caseId            String
-  evalCase          EvalCase  @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  caseName          String
+  question          String
+  expectedBehavior  EvalExpectedBehavior
+  expectedDocTitle  String?
+  expectedKeyPoints String[]
   draftReply        String
   shouldRefuse      Boolean
   confidence        Float

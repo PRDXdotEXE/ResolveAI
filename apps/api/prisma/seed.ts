@@ -163,6 +163,7 @@ async function main(): Promise<void> {
   console.log(
     'Seeded demo customer, demo agent, sample conversation, KB docs, and golden eval cases.',
   );
+  console.log('Seed is idempotent: re-running updates the same demo rows.');
   console.log('  customer: casey@resolveai.demo');
   console.log('  agent:    alex@resolveai.demo');
 }
@@ -191,8 +192,10 @@ async function seedKnowledgeBase(): Promise<void> {
     const vectors = embeddings
       ? await embeddings.embed(chunks.map((chunk) => chunk.content))
       : [];
-
-    await prisma.kbChunk.deleteMany({ where: { documentId: document.id } });
+    const previous = await prisma.kbChunk.findMany({
+      where: { documentId: document.id },
+      select: { id: true },
+    });
 
     for (const [index, chunk] of chunks.entries()) {
       const created = await prisma.kbChunk.create({
@@ -211,6 +214,12 @@ async function seedKnowledgeBase(): Promise<void> {
           WHERE id = ${created.id}
         `;
       }
+    }
+
+    if (previous.length > 0) {
+      await prisma.kbChunk.deleteMany({
+        where: { id: { in: previous.map((chunk) => chunk.id) } },
+      });
     }
   }
 }

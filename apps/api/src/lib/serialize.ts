@@ -172,6 +172,11 @@ type EvalCaseResultRecord = {
   id: string;
   runId: string;
   caseId: string;
+  caseName: string;
+  question: string;
+  expectedBehavior: EvalExpectedBehavior;
+  expectedDocTitle: string | null;
+  expectedKeyPoints: string[];
   draftReply: string;
   shouldRefuse: boolean;
   confidence: number;
@@ -226,20 +231,17 @@ export function serializeEvalRunSummary(run: EvalRunRecord): EvalRunSummary {
   };
 }
 
-export function serializeEvalCaseResult(
-  result: EvalCaseResultRecord,
-  evalCase: EvalCaseRecord,
-): EvalCaseResult {
+export function serializeEvalCaseResult(result: EvalCaseResultRecord): EvalCaseResult {
   const citations = DraftCitationSchema.array().safeParse(result.citations);
   return {
     id: result.id,
     runId: result.runId,
     caseId: result.caseId,
-    caseName: evalCase.name,
-    question: evalCase.question,
-    expectedBehavior: evalCase.expectedBehavior,
-    expectedDocTitle: evalCase.expectedDocTitle,
-    expectedKeyPoints: evalCase.expectedKeyPoints,
+    caseName: result.caseName,
+    question: result.question,
+    expectedBehavior: result.expectedBehavior,
+    expectedDocTitle: result.expectedDocTitle,
+    expectedKeyPoints: result.expectedKeyPoints,
     draftReply: result.draftReply,
     shouldRefuse: result.shouldRefuse,
     confidence: result.confidence,
@@ -260,25 +262,31 @@ export function serializeEvalCaseResult(
 
 export function serializeEvalRunDetail(
   run: EvalRunRecord,
-  results: Array<{ result: EvalCaseResultRecord; evalCase: EvalCaseRecord }>,
+  results: EvalCaseResultRecord[],
 ): EvalRunDetail {
   return {
     ...serializeEvalRunSummary(run),
-    results: results.map(({ result, evalCase }) =>
-      serializeEvalCaseResult(result, evalCase),
-    ),
+    results: results.map((result) => serializeEvalCaseResult(result)),
   };
 }
+
+const KB_SOURCE_TYPES = new Set(['MANUAL', 'UPLOAD', 'SEED', 'URL']);
 
 export function serializeKbDocument(
   document: KbDocumentRecord,
   chunkCount: number,
 ): KbDocument {
+  const sourceType =
+    document.source && KB_SOURCE_TYPES.has(document.source)
+      ? document.source
+      : document.source
+        ? 'URL'
+        : null;
   return {
     id: document.id,
     title: document.title,
     source: document.source,
-    sourceType: document.source,
+    sourceType,
     content: document.content,
     chunkCount,
     createdAt: document.createdAt.toISOString(),

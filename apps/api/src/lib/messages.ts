@@ -64,6 +64,20 @@ export async function persistConversationMessage(
     };
   }
 
+  const conversation = await db.conversation.findUnique({
+    where: { id: conversationId },
+  });
+  if (!conversation) {
+    throw new AppError(404, 'NOT_FOUND', 'Conversation not found');
+  }
+  if (user.role === 'CUSTOMER' && conversation.status === 'RESOLVED') {
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'This conversation is resolved and cannot accept new customer messages',
+    );
+  }
+
   try {
     const message = await db.message.create({
       data: {

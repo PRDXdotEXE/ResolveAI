@@ -111,6 +111,11 @@ export type EvalCaseResultRecord = {
   id: string;
   runId: string;
   caseId: string;
+  caseName: string;
+  question: string;
+  expectedBehavior: 'ANSWER' | 'REFUSE';
+  expectedDocTitle: string | null;
+  expectedKeyPoints: string[];
   draftReply: string;
   shouldRefuse: boolean;
   confidence: number;
@@ -646,11 +651,23 @@ export function createMemoryPrisma(): MemoryPrisma {
         where,
         data,
       }: {
-        where?: { conversationId?: string; status?: AiDraftStatus };
+        where?: {
+          id?: string | { in?: string[] };
+          conversationId?: string;
+          status?: AiDraftStatus;
+        };
         data: Partial<AiDraftRecord>;
       }): Promise<{ count: number }> => {
         let count = 0;
         for (const draft of drafts) {
+          if (typeof where?.id === 'string' && draft.id !== where.id) {
+            continue;
+          }
+          if (where?.id && typeof where.id === 'object' && where.id.in) {
+            if (!where.id.in.includes(draft.id)) {
+              continue;
+            }
+          }
           if (where?.conversationId && draft.conversationId !== where.conversationId) {
             continue;
           }
@@ -716,15 +733,6 @@ export function createMemoryPrisma(): MemoryPrisma {
           throw notFoundError('EvalCase');
         }
         const [removed] = evalCases.splice(index, 1);
-        for (
-          let resultIndex = evalCaseResults.length - 1;
-          resultIndex >= 0;
-          resultIndex -= 1
-        ) {
-          if (evalCaseResults[resultIndex]?.caseId === where.id) {
-            evalCaseResults.splice(resultIndex, 1);
-          }
-        }
         if (!removed) {
           throw notFoundError('EvalCase');
         }

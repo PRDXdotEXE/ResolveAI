@@ -1,117 +1,155 @@
 # ResolveAI
 
-Real-time customer support inbox with human-approved AI replies and an evaluation tab.
+ResolveAI is a real-time customer support inbox where agents review **human-approved AI replies**. Customers chat live, retrieval-augmented drafts stay grounded in a knowledge base, and a built-in eval suite scores those drafts against golden support questions.
 
-This repository is a pnpm TypeScript monorepo. Step 1 scaffolded the apps, shared schemas, local Postgres with pgvector, tests, and CI. Step 2 adds the inbox schema, JWT authentication with server-side RBAC, and the conversations/messages REST API. Step 3 adds authenticated Socket.IO messaging, typing indicators, read receipts, and reconnect recovery. Step 4 adds knowledge-base upload, pgvector retrieval, and human-approved Gemini drafts. Step 5 adds the clickable Customer Chat, HITL Agent Inbox, and Knowledge Base UI. Step 6 adds the agent Evals tab, golden-case scoring, and Gemini model defaults.
+Human-in-the-loop review matters because a support reply is a customer-facing action: citations, confidence, refusal, and stale-draft checks keep a person in control. Evals matter because prompt or model changes can silently hurt groundedness, citation accuracy, or refusal behavior.
 
-Prisma ORM 7 is pinned so the project keeps `apps/api/prisma/schema.prisma`. pgvector is enabled there with `previewFeatures = ["postgresqlExtensions"]` and `extensions = [vector]`.
+## Architecture
 
-## Prerequisites
+```mermaid
+flowchart LR
+  Web["Next.js App Router<br/>Customer Chat · Agent Inbox · Evals"]
+  API["Express + Socket.IO<br/>JWT auth · RBAC · drafts"]
+  DB["PostgreSQL + pgvector"]
+  Gemini["Gemini API<br/>embeddings · drafts · eval judge"]
 
-- Node.js 20 or newer
-- pnpm 10
-- Docker (for local PostgreSQL + pgvector)
-
-## Repository layout
-
-```text
-apps/web          Next.js App Router UI
-apps/api          Express + Socket.IO API
-packages/shared   Zod schemas shared by web and api
+  Web -->|REST + Socket.IO| API
+  API --> DB
+  API --> Gemini
 ```
+
+## Key engineering decisions
+
+- **JWT + server-side RBAC.** Login returns a JWT. `requireAuth` reloads the user; `requireRole` enforces customer vs agent/admin access on REST and Socket.IO events.
+- **Socket.IO reconnect sync + idempotent sends.** Clients recover missed messages with `conversation:sync` / `lastSeenMessageId`. REST and socket writes share `(conversationId, senderId, clientMessageId)` so retries do not duplicate a message.
+- **pgvector RAG with grounded citations and refusal guardrails.** Knowledge-base chunks are embedded and retrieved with cosine similarity. Weak retrieval writes a refusal draft (`needsHuman`) instead of inventing policy. Citations must refer to retrieved chunks.
+- **Stale-draft detection.** A new customer message, or a newly generated draft, marks remaining `PENDING` drafts `STALE` so an agent cannot send an outdated suggestion.
+- **LLM-as-a-Judge eval suite.** `/evals` runs golden cases through the same retrieval and draft path, then scores refusal/citation checks plus Gemini groundedness and relevance.
+
+More detail lives in [ARCHITECTURE.md](./ARCHITECTURE.md).
+
+## Tech stack
+
+| Layer | Choice                                                    |
+| ----- | --------------------------------------------------------- |
+| Web   | Next.js App Router, React, Tailwind CSS                   |
+| API   | Express, Socket.IO, Zod contracts                         |
+| Data  | PostgreSQL, Prisma ORM 7, pgvector                        |
+| AI    | Gemini chat + embeddings                                  |
+| Tests | Vitest, Playwright, Socket.IO/REST load script            |
+| Repo  | pnpm workspace: `apps/web`, `apps/api`, `packages/shared` |
 
 ## Local setup
 
+Prerequisites: Node.js 20+, pnpm 10, Docker.
+
 ```bash
-# 1. Install dependencies
 pnpm install
-
-# 2. Copy environment defaults (do not commit .env)
 cp .env.example .env
-
-# 3. Start PostgreSQL with pgvector
 pnpm db:up
-
-# 4. Generate the Prisma client and apply the schema
-pnpm --filter @resolveai/api prisma:generate
-pnpm --filter @resolveai/api exec prisma migrate deploy
-
-# 5. Seed a demo customer, agent, conversation, and sample KB documents
+pnpm db:deploy
 pnpm db:seed
-
-# 6. Run the API and web app together
 pnpm dev
 ```
-
-Then open:
 
 - Web: [http://localhost:3000](http://localhost:3000)
 - API health: [http://localhost:4000/health](http://localhost:4000/health)
 
-Use **Sign in as Demo Customer** or **Sign in as Demo Agent** on `/login`, `/chat`, or `/inbox`. Seeded demo accounts (password `ResolveAI-demo-1`):
+Demo accounts (password `ResolveAI-demo-1`):
 
-- Customer: `casey@resolveai.demo`
-- Agent: `alex@resolveai.demo`
+- Customer: `casey@resolveai.demo` → `/chat`
+- Agent: `alex@resolveai.demo` → `/inbox` and `/evals`
 
-Customer Chat lives at `/chat`. The agent workspace, AI draft review, and knowledge-base manager live at `/inbox`. Golden-case evaluation lives at `/evals`.
+`pnpm db:seed` is idempotent. Stop Postgres with `pnpm db:down`.
 
-Stop the database with `pnpm db:down`.
+## Production migrate and seed
 
-## Useful commands
+On a host such as Render, after `DATABASE_URL` is set:
 
-| Command          | What it does                                               |
-| ---------------- | ---------------------------------------------------------- |
-| `pnpm dev`       | Build shared schemas, then start API and web               |
-| `pnpm build`     | Build shared, API, and web                                 |
-| `pnpm lint`      | Lint every workspace package                               |
-| `pnpm typecheck` | Typecheck every workspace package                          |
-| `pnpm test`      | Run API and web Vitest suites                              |
-| `pnpm db:up`     | Start local Postgres + pgvector                            |
-| `pnpm db:down`   | Stop the local database                                    |
-| `pnpm db:seed`   | Insert demo users, a sample conversation, and KB documents |
+```bash
+pnpm db:deploy   # prisma generate && prisma migrate deploy
+pnpm db:seed     # upserts demo users, KB docs, and golden EvalCases
+```
+
+`db:deploy` applies committed migrations and does not prompt. Re-running `db:seed` updates the same demo rows. Local schema iteration can still use `pnpm db:migrate` (`prisma migrate dev`).
+
+## Commands
+
+| Command                       | What it does                                         |
+| ----------------------------- | ---------------------------------------------------- |
+| `pnpm dev`                    | Build shared schemas, then start API and web         |
+| `pnpm build`                  | Build shared, API, and web                           |
+| `pnpm typecheck`              | Typecheck every workspace package                    |
+| `pnpm lint`                   | Lint every workspace package                         |
+| `pnpm test`                   | Run API and web Vitest suites                        |
+| `pnpm test:e2e`               | Run Playwright against a stub API by default         |
+| `pnpm test:load`              | Run the Socket.IO + REST concurrency benchmark       |
+| `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres + pgvector              |
+| `pnpm db:deploy`              | Generate Prisma Client and apply migrations          |
+| `pnpm db:seed`                | Upsert demo accounts, KB docs, and golden eval cases |
+
+## Environment variables
+
+Copy `.env.example`. Use placeholder values only; never commit secrets.
+
+| Variable                 | Purpose                                          | Example                                                                   |
+| ------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `DATABASE_URL`           | Postgres connection string                       | `postgresql://resolveai:resolveai@localhost:5432/resolveai?schema=public` |
+| `PORT`                   | API port                                         | `4000`                                                                    |
+| `JWT_SECRET`             | JWT signing secret                               | `replace-with-a-long-random-string`                                       |
+| `NEXT_PUBLIC_API_URL`    | Browser API origin                               | `http://localhost:4000`                                                   |
+| `GEMINI_API_KEY`         | Gemini API key for embeddings, drafts, and evals | `your-gemini-api-key`                                                     |
+| `GEMINI_CHAT_MODEL`      | Chat model override                              | `gemini-3.5-flash-lite`                                                   |
+| `GEMINI_EMBEDDING_MODEL` | Embedding model override                         | `gemini-embedding-001`                                                    |
+| `AI_TIMEOUT_MS`          | Gemini request timeout                           | `15000`                                                                   |
+| `WEB_ORIGIN`             | CORS / Socket.IO origin                          | `http://localhost:3000`                                                   |
+
+Default Vitest suites mock Prisma and Gemini. Set `RUN_DB_TESTS=1` to enable the live `/health` database test.
+
+## End-to-end tests
+
+`pnpm test:e2e` starts a deterministic in-memory API (`apps/api/e2e/mock-server.ts`) and the Next.js app, then runs headless Chromium. That path does not need Docker, Postgres, or a Gemini key. It covers landing health/navigation, demo customer chat, agent inbox draft review (including stale drafts), knowledge-base CRUD, and the evals tab.
+
+To point Playwright at a live local stack instead:
+
+```bash
+# terminal 1: API + web already running via pnpm dev, with seed data
+E2E_LIVE=1 E2E_BASE_URL=http://127.0.0.1:3000 E2E_API_URL=http://127.0.0.1:4000 pnpm test:e2e
+```
+
+Live draft generation and eval runs need `GEMINI_API_KEY`. The stale-draft injection case is mock-only.
+
+First-time Playwright setup: `pnpm exec playwright install chromium`.
+
+## Load / concurrency benchmark
+
+`pnpm test:load` authenticates demo customers and agents, opens Socket.IO connections, exchanges messages, and queries inbox REST endpoints. It prints totals, error rate, throughput, and p50/p95/p99 latency. It needs a running API with seeded demo users.
+
+| Variable / flag                                 | Default                 |
+| ----------------------------------------------- | ----------------------- |
+| `TARGET_URL` / `--target-url`                   | `http://localhost:4000` |
+| `CONCURRENCY` / `--concurrency`                 | `4`                     |
+| `MESSAGES_PER_CLIENT` / `--messages-per-client` | `5`                     |
+| `DURATION_MS` / `--duration-ms`                 | `15000`                 |
+
+```bash
+TARGET_URL=http://localhost:4000 CONCURRENCY=8 pnpm test:load
+pnpm test:load -- --target-url http://localhost:4000 --concurrency 8 --messages-per-client 10 --duration-ms 20000
+```
+
+This repository does not publish canned benchmark numbers. Run the script against the environment you care about and report that output.
 
 ## API overview
 
 - `GET /health` — database `SELECT 1` plus pgvector extension check
-- `POST /api/auth/register` — create a customer account
-- `POST /api/auth/login` — exchange email and password for a JWT
-- `POST /api/auth/demo` — sign in as the seeded demo customer or agent
-- `GET /api/auth/me` — current authenticated user
-- `POST /api/conversations` — customer creates a conversation
-- `GET /api/conversations` — cursor-paginated conversation list
-- `GET /api/conversations/:id` — conversation details and messages (`after` returns messages created after that message id)
-- `POST /api/conversations/:id/messages` — send a message, idempotent on `(sender, clientMessageId)`
-- `PATCH /api/conversations/:id/status` — agent/admin status updates
-- `POST /api/kb/documents` — agent/admin upload; chunks and embeds the document
-- `GET /api/kb/documents` — list knowledge-base documents with chunk counts
-- `DELETE /api/kb/documents/:id` — delete a document and its chunks
-- `POST /api/conversations/:id/draft` — retrieve KB context and generate a grounded Gemini draft
-- `GET /api/conversations/:id/drafts` — list drafts newest-first
-- `POST /api/drafts/:id/approve` — send the pending draft as an agent message
-- `POST /api/drafts/:id/edit-and-send` — send an edited body and store the edit summary
-- `POST /api/drafts/:id/reject` — reject a pending draft without messaging the customer
-- `GET /api/evals/cases` — list golden eval cases
-- `POST /api/evals/cases` — create a golden eval case
-- `DELETE /api/evals/cases/:id` — delete a golden eval case
-- `GET /api/evals/runs` — list eval runs newest-first with summary metrics
-- `GET /api/evals/runs/:id` — eval run summary and per-case results
-- `POST /api/evals/runs` — run the eval suite (`promptVersion` and `caseIds` optional)
+- `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/demo` · `GET /api/auth/me`
+- `POST /api/conversations` · `GET /api/conversations` · `GET /api/conversations/:id`
+- `POST /api/conversations/:id/messages` — idempotent on `(sender, clientMessageId)`
+- `PATCH /api/conversations/:id/status`
+- `POST /api/kb/documents` · `GET /api/kb/documents` · `DELETE /api/kb/documents/:id`
+- `POST /api/conversations/:id/draft` · `GET /api/conversations/:id/drafts`
+- `POST /api/drafts/:id/approve` · `POST /api/drafts/:id/edit-and-send` · `POST /api/drafts/:id/reject`
+- `GET/POST /api/evals/cases` · `DELETE /api/evals/cases/:id`
+- `GET /api/evals/runs` · `GET /api/evals/runs/:id` · `POST /api/evals/runs`
 
-Send `Authorization: Bearer <token>` on authenticated routes.
-
-Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`. REST calls from the UI go through the typed client in `apps/web/lib/api.ts`. `NEXT_PUBLIC_API_URL` overrides the API origin; otherwise production builds use `https://resolveai-api-oej8.onrender.com` and local development uses `http://localhost:4000`.
-
-## Environment variables
-
-See `.env.example`:
-
-- `DATABASE_URL`
-- `PORT`
-- `JWT_SECRET`
-- `NEXT_PUBLIC_API_URL`
-- `GEMINI_API_KEY`
-- `GEMINI_CHAT_MODEL` (default `gemini-3.5-flash-lite`)
-- `GEMINI_EMBEDDING_MODEL` (default `gemini-embedding-001`)
-- `AI_TIMEOUT_MS` (default `15000`)
-
-Set `RUN_DB_TESTS=1` to enable the live `/health` database test. The default Vitest suite mocks Prisma and Gemini and does not need Docker or a live API key.
+Authenticated routes expect `Authorization: Bearer <token>`. Socket.IO uses the same JWT and conversation rooms `conv:<conversationId>`.

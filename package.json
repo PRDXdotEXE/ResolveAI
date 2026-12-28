@@ -8,17 +8,21 @@
   "scripts": {
     "dev": "pnpm --filter @resolveai/shared build && pnpm --parallel --filter @resolveai/api --filter @resolveai/web dev",
     "build": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api build && pnpm --filter @resolveai/web build",
-    "lint": "pnpm --filter @resolveai/shared lint && pnpm --filter @resolveai/api lint && pnpm --filter @resolveai/web lint",
+    "lint": "eslint e2e playwright.config.ts apps/api/e2e && pnpm --filter @resolveai/shared lint && pnpm --filter @resolveai/api lint && pnpm --filter @resolveai/web lint",
     "typecheck": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api prisma:generate && pnpm -r typecheck",
     "test": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api test && pnpm --filter @resolveai/web test",
+    "test:e2e": "playwright test",
+    "test:load": "pnpm --filter @resolveai/api test:load",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @resolveai/api prisma:migrate",
+    "db:deploy": "pnpm --filter @resolveai/api db:deploy",
     "db:seed": "pnpm --filter @resolveai/api db:seed",
     "format": "prettier --write ."
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",

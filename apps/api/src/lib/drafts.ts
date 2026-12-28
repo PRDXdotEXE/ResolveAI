@@ -6,7 +6,7 @@ import {
 } from '@resolveai/shared';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { InboxServer } from '../realtime/emit.js';
-import { emitDraftReady, emitMessageNew } from '../realtime/emit.js';
+import { emitDraftReady, emitDraftStale, emitMessageNew } from '../realtime/emit.js';
 import { loadConversationForUser, type AuthedUser } from './conversations.js';
 import { AppError } from './errors.js';
 import { persistConversationMessage } from './messages.js';
@@ -98,8 +98,13 @@ export async function generateConversationDraft(
     },
   });
 
-  const draft = serializeDraft(created);
-  emitDraftReady(io, draft);
+  await reconcilePendingDrafts(db, conversation.id, io);
+
+  const stored = (await db.aiDraft.findUnique({ where: { id: created.id } })) ?? created;
+  const draft = serializeDraft(stored);
+  if (draft.status === 'PENDING') {
+    emitDraftReady(io, draft);
+  }
   return draft;
 }
 
@@ -123,6 +128,13 @@ export async function approveDraft(
   io?: InboxServer,
 ): Promise<{ draft: AiDraft; message: Message }> {
   const draft = await loadPendingDraft(db, draftId);
+  await claimPendingDraft(db, draft.id, {
+    status: 'APPROVED',
+    finalText: draft.draftText,
+    editSummary: Prisma.JsonNull,
+    reviewedById: user.id,
+    reviewedAt: new Date(),
+  });
   return sendReviewedDraft(db, user, draft, draft.draftText, 'APPROVED', io);
 }
 
@@ -135,15 +147,14 @@ export async function editAndSendDraft(
 ): Promise<{ draft: AiDraft; message: Message }> {
   const draft = await loadPendingDraft(db, draftId);
   const editSummary = summarizeEdit(draft.draftText, input.editedBody);
-  return sendReviewedDraft(
-    db,
-    user,
-    draft,
-    input.editedBody,
-    'EDITED',
-    io,
-    editSummary,
-  );
+  await claimPendingDraft(db, draft.id, {
+    status: 'EDITED',
+    finalText: input.editedBody,
+    editSummary: editSummary as Prisma.InputJsonValue,
+    reviewedById: user.id,
+    reviewedAt: new Date(),
+  });
+  return sendReviewedDraft(db, user, draft, input.editedBody, 'EDITED', io);
 }
 
 export async function rejectDraft(
@@ -153,14 +164,11 @@ export async function rejectDraft(
   input: RejectDraftRequest,
 ): Promise<AiDraft> {
   const draft = await loadPendingDraft(db, draftId);
-  const updated = await db.aiDraft.update({
-    where: { id: draft.id },
-    data: {
-      status: 'REJECTED',
-      refusalReason: input.reason ?? draft.refusalReason,
-      reviewedById: user.id,
-      reviewedAt: new Date(),
-    },
+  const updated = await claimPendingDraft(db, draft.id, {
+    status: 'REJECTED',
+    refusalReason: input.reason ?? draft.refusalReason,
+    reviewedById: user.id,
+    reviewedAt: new Date(),
   });
   return serializeDraft(updated);
 }
@@ -168,11 +176,10 @@ export async function rejectDraft(
 async function sendReviewedDraft(
   db: PrismaClient,
   user: AuthedUser,
-  draft: { id: string; conversationId: string; status: string },
+  draft: { id: string; conversationId: string },
   body: string,
   status: 'APPROVED' | 'EDITED',
   io?: InboxServer,
-  editSummary?: ReturnType<typeof summarizeEdit>,
 ): Promise<{ draft: AiDraft; message: Message }> {
   const persisted = await persistConversationMessage(
     db,
@@ -189,23 +196,75 @@ async function sendReviewedDraft(
     emitMessageNew(io, persisted.message, persisted.senderRole);
   }
 
-  const updated = await db.aiDraft.update({
-    where: { id: draft.id },
-    data: {
-      status,
-      finalText: body,
-      editSummary: editSummary
-        ? (editSummary as Prisma.InputJsonValue)
-        : Prisma.JsonNull,
-      reviewedById: user.id,
-      reviewedAt: new Date(),
-    },
-  });
+  const updated = await db.aiDraft.findUnique({ where: { id: draft.id } });
+  if (!updated) {
+    throw new AppError(404, 'NOT_FOUND', 'Draft not found');
+  }
 
   return {
     draft: serializeDraft(updated),
     message: persisted.message,
   };
+}
+
+async function claimPendingDraft(
+  db: PrismaClient,
+  draftId: string,
+  data: {
+    status: 'APPROVED' | 'EDITED' | 'REJECTED';
+    finalText?: string;
+    editSummary?: Prisma.InputJsonValue | typeof Prisma.JsonNull;
+    refusalReason?: string | null;
+    reviewedById: string;
+    reviewedAt: Date;
+  },
+) {
+  const claimed = await db.aiDraft.updateMany({
+    where: { id: draftId, status: 'PENDING' },
+    data,
+  });
+  if (claimed.count !== 1) {
+    throw new AppError(
+      409,
+      'CONFLICT',
+      'Only PENDING drafts can be approved, edited, or rejected',
+    );
+  }
+
+  const updated = await db.aiDraft.findUnique({ where: { id: draftId } });
+  if (!updated) {
+    throw new AppError(404, 'NOT_FOUND', 'Draft not found');
+  }
+  return updated;
+}
+
+async function reconcilePendingDrafts(
+  db: PrismaClient,
+  conversationId: string,
+  io?: InboxServer,
+): Promise<void> {
+  const pending = await db.aiDraft.findMany({
+    where: { conversationId, status: 'PENDING' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  const extras = pending.slice(1);
+  if (extras.length === 0) {
+    return;
+  }
+
+  await db.aiDraft.updateMany({
+    where: {
+      conversationId,
+      status: 'PENDING',
+      id: { in: extras.map((draft) => draft.id) },
+    },
+    data: { status: 'STALE' },
+  });
+  emitDraftStale(
+    io,
+    conversationId,
+    extras.map((draft) => serializeDraft({ ...draft, status: 'STALE' })),
+  );
 }
 
 async function loadPendingDraft(db: PrismaClient, draftId: string | undefined) {

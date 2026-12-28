@@ -7,6 +7,7 @@ import {
   applyReadReceipt,
   canReviewDraft,
   createOptimisticMessage,
+  createRequestGate,
   filterConversations,
   lastPersistedMessageId,
   latestDraft,
@@ -125,6 +126,14 @@ describe('thread state helpers', () => {
     ).toBe('other');
   });
 
+  it('lets only the latest thread request write state', () => {
+    const gate = createRequestGate();
+    const first = gate.next();
+    const second = gate.next();
+    expect(gate.isCurrent(first)).toBe(false);
+    expect(gate.isCurrent(second)).toBe(true);
+  });
+
   it('allows review actions only on PENDING drafts', () => {
     expect(canReviewDraft(draft())).toBe(true);
     expect(canReviewDraft(draft({ status: 'STALE' }))).toBe(false);
@@ -166,6 +175,22 @@ describe('thread state helpers', () => {
         conversation({ id: 'fresh', createdAt: '2026-12-27T12:00:00.000Z' }),
       )[0]?.id,
     ).toBe('fresh');
+  });
+
+  it('drops the matching optimistic bubble when the persisted echo arrives first', () => {
+    const optimistic = createOptimisticMessage({
+      conversationId: 'c1',
+      senderId: 'cust',
+      body: 'Need help',
+      clientMessageId: 'uuid-1',
+    });
+    const persisted = message({
+      id: 'm9',
+      body: 'Need help',
+      clientMessageId: 'uuid-1',
+    });
+    const next = applyIncomingMessage([optimistic], persisted);
+    expect(next).toEqual([persisted]);
   });
 
   it('appends a live message into chronological order', () => {
