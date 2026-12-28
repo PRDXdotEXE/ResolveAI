@@ -93,7 +93,7 @@ Stop the database with `pnpm db:down`.
 
 Send `Authorization: Bearer <token>` on authenticated routes.
 
-Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`. REST calls from the UI go through the typed client in `apps/web/lib/api.ts`.
+Socket.IO uses the same JWT (`auth.token` or `Authorization` header). Clients join `conv:<conversationId>` and exchange `message:send` / `message:new`, `typing:start` / `typing:stop`, `messages:read` / `messages:read_receipt`, and `conversation:sync` for missed-message recovery. Agents also receive `draft:ready` and `draft:stale`. The web helper lives in `apps/web/lib/socket.ts`. REST calls from the UI go through the typed client in `apps/web/lib/api.ts`. `NEXT_PUBLIC_API_URL` overrides the API origin; otherwise production builds use `https://resolveai-api-oej8.onrender.com` and local development uses `http://localhost:4000`.
 
 ## Environment variables
 
