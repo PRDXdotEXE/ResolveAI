@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { HealthBadge, HealthCard } from '@/components/HealthCard';
 import { Logo } from '@/components/Logo';
-import { ProductMockup } from '@/components/ProductMockup';
+import { ResolveStage } from '@/components/stageshow/ResolveStage';
 import { useAuth } from '@/components/AuthProvider';
 
 const features = [
@@ -147,7 +147,7 @@ export default function HomePage() {
               ) : null}
             </div>
           </div>
-          <ProductMockup />
+          <ResolveStage />
         </section>
 
         <section id="product" className="mx-auto max-w-6xl px-5 pb-20">
