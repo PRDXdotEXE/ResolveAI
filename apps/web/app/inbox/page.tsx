@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AiDraft, Conversation, Message } from '@resolveai/shared';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
@@ -29,6 +29,7 @@ import {
   applyIncomingMessage,
   applyReadReceipt,
   createOptimisticMessage,
+  createRequestGate,
   isAgentRole,
   lastPersistedMessageId,
   latestDraft,
@@ -67,6 +68,11 @@ export default function AgentInboxPage() {
   const [acting, setActing] = useState(false);
   const [staleWarning, setStaleWarning] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const messagesRef = useRef(messages);
+  const threadGate = useRef(createRequestGate());
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   const selected = useMemo(
     () => conversations.find((item) => item.id === selectedId) ?? null,
@@ -147,6 +153,7 @@ export default function AgentInboxPage() {
       if (!token || !user) {
         return;
       }
+      const requestId = threadGate.current.next();
       await Promise.resolve();
       setMessages([]);
       setDrafts([]);
@@ -159,6 +166,9 @@ export default function AgentInboxPage() {
           api.conversations.getAllMessages(token, conversationId),
           api.drafts.list(token, conversationId),
         ]);
+        if (!threadGate.current.isCurrent(requestId)) {
+          return;
+        }
         setMessages(detail.messages);
         setDrafts(draftPage.drafts);
         setConversations((current) => upsertConversation(current, detail.conversation));
@@ -173,9 +183,13 @@ export default function AgentInboxPage() {
           setStaleWarning(true);
         }
       } catch (caught) {
-        setThreadError(userFacingError(caught));
+        if (threadGate.current.isCurrent(requestId)) {
+          setThreadError(userFacingError(caught));
+        }
       } finally {
-        setLoadingThread(false);
+        if (threadGate.current.isCurrent(requestId)) {
+          setLoadingThread(false);
+        }
       }
     },
     [token, user],
@@ -254,7 +268,7 @@ export default function AgentInboxPage() {
 
     async function attach() {
       try {
-        const scoped = messages.filter(
+        const scoped = messagesRef.current.filter(
           (message) => message.conversationId === conversationId,
         );
         const lastSeen = lastPersistedMessageId(scoped, conversationId);

@@ -165,10 +165,13 @@ async function loadCasesForRun(
   db: PrismaClient,
   caseIds: string[] | undefined,
 ): Promise<EvalCaseRow[]> {
-  if (!caseIds || caseIds.length === 0) {
+  if (!caseIds) {
     return db.evalCase.findMany({
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
+  }
+  if (caseIds.length === 0) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'caseIds must include at least one case');
   }
 
   const uniqueIds = [...new Set(caseIds)];
@@ -263,6 +266,11 @@ async function evaluateCase(
       data: {
         runId,
         caseId: evalCase.id,
+        caseName: evalCase.name,
+        question: evalCase.question,
+        expectedBehavior: evalCase.expectedBehavior,
+        expectedDocTitle: evalCase.expectedDocTitle,
+        expectedKeyPoints: evalCase.expectedKeyPoints,
         draftReply: generated.grounded.draftReply,
         shouldRefuse,
         confidence: generated.grounded.confidence,
@@ -299,6 +307,11 @@ async function evaluateCase(
       data: {
         runId,
         caseId: evalCase.id,
+        caseName: evalCase.name,
+        question: evalCase.question,
+        expectedBehavior: evalCase.expectedBehavior,
+        expectedDocTitle: evalCase.expectedDocTitle,
+        expectedKeyPoints: evalCase.expectedKeyPoints,
         draftReply: '',
         shouldRefuse: false,
         confidence: 0,
@@ -389,19 +402,8 @@ async function loadEvalRunDetail(
     where: { runId: run.id },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  const caseIds = [...new Set(results.map((result) => result.caseId))];
-  const cases = await db.evalCase.findMany({
-    where: { id: { in: caseIds } },
-  });
-  const casesById = new Map(cases.map((evalCase) => [evalCase.id, evalCase]));
 
-  return serializeEvalRunDetail(
-    run,
-    results.flatMap((result) => {
-      const evalCase = casesById.get(result.caseId);
-      return evalCase ? [{ result, evalCase }] : [];
-    }),
-  );
+  return serializeEvalRunDetail(run, results);
 }
 
 function errorMessage(error: unknown, fallback: string): string {

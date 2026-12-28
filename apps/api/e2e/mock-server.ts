@@ -657,6 +657,15 @@ app.post('/api/conversations/:id/messages', (req, res) => {
     sendError(res, 400, 'VALIDATION_ERROR', 'body and clientMessageId are required');
     return;
   }
+  if (user.role === 'CUSTOMER' && conversation.status === 'RESOLVED') {
+    sendError(
+      res,
+      409,
+      'CONFLICT',
+      'This conversation is resolved and cannot accept new customer messages',
+    );
+    return;
+  }
   const message = persistMessage(user, conversation, body, clientMessageId);
   if (user.role === 'CUSTOMER') {
     const stale = markPendingDraftsStale(conversation.id);
@@ -668,8 +677,7 @@ app.post('/api/conversations/:id/messages', (req, res) => {
       });
     }
   }
-  io.to(conversationRoom(conversation.id)).emit('message:new', { message });
-  io.to('agents').emit('message:new', { message });
+  emitMockMessage(conversation.id, user.role, message);
   res.status(201).json({ message });
 });
 
@@ -790,8 +798,7 @@ function reviewDraft(req: Request, res: Response, status: 'APPROVED' | 'EDITED')
   draft.finalText = body;
   draft.reviewedById = user.id;
   draft.reviewedAt = nowIso();
-  io.to(conversationRoom(conversation.id)).emit('message:new', { message });
-  io.to('agents').emit('message:new', { message });
+  emitMockMessage(conversation.id, user.role, message);
   res.status(200).json({ draft, message });
 }
 
@@ -1058,6 +1065,16 @@ io.on('connection', (socket) => {
       });
       return;
     }
+    if (user.role === 'CUSTOMER' && conversation.status === 'RESOLVED') {
+      ack?.({
+        ok: false,
+        error: {
+          code: 'CONFLICT',
+          message: 'This conversation is resolved and cannot accept new customer messages',
+        },
+      });
+      return;
+    }
     const message = persistMessage(user, conversation, body, clientMessageId);
     if (user.role === 'CUSTOMER') {
       const stale = markPendingDraftsStale(conversation.id);
@@ -1069,8 +1086,7 @@ io.on('connection', (socket) => {
         });
       }
     }
-    io.to(conversationRoom(conversation.id)).emit('message:new', { message });
-    io.to('agents').emit('message:new', { message });
+    emitMockMessage(conversation.id, user.role, message);
     ack?.({ ok: true, message });
   });
 
@@ -1136,12 +1152,31 @@ io.on('connection', (socket) => {
     }
     const messages = messagesFor(conversation.id);
     const index = messages.findIndex((message) => message.id === lastSeenMessageId);
+    if (index < 0) {
+      ack?.({
+        ok: false,
+        error: { code: 'NOT_FOUND', message: 'Message not found' },
+      });
+      return;
+    }
     ack?.({
       ok: true,
-      messages: index >= 0 ? messages.slice(index + 1) : messages,
+      messages: messages.slice(index + 1),
     });
   });
 });
+
+function emitMockMessage(
+  conversationId: string,
+  senderRole: Role,
+  message: Message,
+): void {
+  const room = conversationRoom(conversationId);
+  io.to(room).emit('message:new', { message });
+  if (senderRole === 'CUSTOMER') {
+    io.to('agents').except(room).emit('message:new', { message });
+  }
+}
 
 function findAccessibleConversation(
   user: User,

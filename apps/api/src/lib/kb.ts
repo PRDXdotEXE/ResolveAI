@@ -28,27 +28,32 @@ export async function createKbDocument(
     data: {
       title: input.title,
       content: input.content,
-      source: input.sourceType ?? input.source ?? 'MANUAL',
+      source: input.source ?? input.sourceType ?? 'MANUAL',
     },
   });
 
-  for (const [index, chunk] of chunks.entries()) {
-    const created = await db.kbChunk.create({
-      data: {
-        documentId: document.id,
-        content: chunk.content,
-        chunkIndex: chunk.index,
-      },
-    });
-    const embedding = embeddings[index];
-    if (!embedding) {
-      throw new AppError(
-        502,
-        'AI_INVALID_RESPONSE',
-        'Embedding provider returned a missing chunk vector',
-      );
+  try {
+    for (const [index, chunk] of chunks.entries()) {
+      const created = await db.kbChunk.create({
+        data: {
+          documentId: document.id,
+          content: chunk.content,
+          chunkIndex: chunk.index,
+        },
+      });
+      const embedding = embeddings[index];
+      if (!embedding) {
+        throw new AppError(
+          502,
+          'AI_INVALID_RESPONSE',
+          'Embedding provider returned a missing chunk vector',
+        );
+      }
+      await persistChunkEmbedding(db, created.id, embedding);
     }
-    await persistChunkEmbedding(db, created.id, embedding);
+  } catch (error) {
+    await db.kbDocument.delete({ where: { id: document.id } });
+    throw error;
   }
 
   return serializeKbDocument(document, chunks.length);

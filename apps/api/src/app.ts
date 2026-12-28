@@ -25,7 +25,7 @@ export function createApp(
       origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
     }),
   );
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
   app.use(createHealthRouter(db));
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/conversations', createConversationsRouter(db, getIo));

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Conversation, Message } from '@resolveai/shared';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
@@ -15,7 +15,6 @@ import { userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
   joinConversation,
-  leaveConversation,
   markConversationRead,
   recoverMissedMessages,
   sendConversationMessage,
@@ -26,6 +25,7 @@ import {
   applyIncomingMessage,
   applyReadReceipt,
   createOptimisticMessage,
+  createRequestGate,
   lastPersistedMessageId,
   latestMessage,
   replaceOptimisticMessage,
@@ -56,6 +56,11 @@ export default function CustomerChatPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const messagesRef = useRef(messages);
+  const threadGate = useRef(createRequestGate());
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   const selected = useMemo(
     () => conversations.find((item) => item.id === selectedId) ?? null,
@@ -131,12 +136,16 @@ export default function CustomerChatPage() {
       if (!token || !user) {
         return;
       }
+      const requestId = threadGate.current.next();
       await Promise.resolve();
       setMessages([]);
       setLoadingThread(true);
       setThreadError(null);
       try {
         const detail = await api.conversations.getAllMessages(token, conversationId);
+        if (!threadGate.current.isCurrent(requestId)) {
+          return;
+        }
         setMessages(detail.messages);
         setConversations((current) => upsertConversation(current, detail.conversation));
         setPreviews((current) => ({
@@ -147,9 +156,13 @@ export default function CustomerChatPage() {
           },
         }));
       } catch (caught) {
-        setThreadError(userFacingError(caught));
+        if (threadGate.current.isCurrent(requestId)) {
+          setThreadError(userFacingError(caught));
+        }
       } finally {
-        setLoadingThread(false);
+        if (threadGate.current.isCurrent(requestId)) {
+          setLoadingThread(false);
+        }
       }
     },
     [token, user],
@@ -174,6 +187,15 @@ export default function CustomerChatPage() {
   }, [loadThread, selectedId]);
 
   useEffect(() => {
+    if (!socket || conversations.length === 0) {
+      return;
+    }
+    for (const conversation of conversations) {
+      void joinConversation(socket, conversation.id).catch(() => undefined);
+    }
+  }, [conversations, socket]);
+
+  useEffect(() => {
     if (!socket || !selectedId || !token || !user) {
       return;
     }
@@ -183,7 +205,7 @@ export default function CustomerChatPage() {
 
     async function attach() {
       try {
-        const scoped = messages.filter(
+        const scoped = messagesRef.current.filter(
           (message) => message.conversationId === conversationId,
         );
         const lastSeen = lastPersistedMessageId(scoped, conversationId);
@@ -268,7 +290,6 @@ export default function CustomerChatPage() {
       socket.off('typing:stop', onTypingStop);
       socket.off('messages:read_receipt', onRead);
       socket.off('connect', onReconnect);
-      void leaveConversation(socket, conversationId).catch(() => undefined);
     };
     // Re-bind when the selected conversation or socket identity changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps

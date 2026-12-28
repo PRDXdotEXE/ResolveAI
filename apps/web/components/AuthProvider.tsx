@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const me = await api.auth.me(stored);
+        const me = await restoreCurrentUser(stored);
         if (!cancelled) {
           setToken(stored);
           setUser(me.user);
@@ -136,4 +136,20 @@ export function useAuth(): AuthContextValue {
 
 export function authErrorMessage(error: unknown): string {
   return userFacingError(error);
+}
+
+async function restoreCurrentUser(token: string) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await api.auth.me(token);
+    } catch (error) {
+      lastError = error;
+      if (isApiClientError(error) && error.status === 401) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+  throw lastError;
 }

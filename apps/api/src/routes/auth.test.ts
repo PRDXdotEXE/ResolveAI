@@ -201,7 +201,7 @@ describe('auth API', () => {
       .set('Content-Type', 'application/json')
       .send({
         email: 'casey@example.com',
-        password: 'x'.repeat(200_000),
+        password: 'x'.repeat(1_200_000),
       });
 
     expect(response.status).toBe(413);
