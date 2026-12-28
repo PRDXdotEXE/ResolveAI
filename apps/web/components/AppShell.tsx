@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
-import { Suspense, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { isAgentRole } from '@/lib/thread-state';
 import { AppSidebar } from './AppSidebar';
 import { useAuth } from './AuthProvider';
@@ -16,13 +16,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [navPath, setNavPath] = useState<string | null>(null);
   const navOpen = navPath === pathname;
 
+  useEffect(() => {
+    const themeColor = pathname === '/' ? '#0B0F1A' : '#F8FAFC';
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', themeColor);
+  }, [pathname]);
+
   if (pathname === '/login' || pathname === '/register') {
     return <>{children}</>;
   }
 
   if (pathname === '/') {
     return (
-      <div className="marketing-glow min-h-screen text-[var(--marketing-text)]">
+      <div
+        data-surface="dark-landing"
+        className="marketing-glow min-h-screen text-[var(--marketing-text)]"
+      >
         {children}
       </div>
     );

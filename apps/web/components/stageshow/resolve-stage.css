@@ -16,7 +16,7 @@
 .rs .ss-stage {
   overflow: hidden;
   background: transparent;
-  --gutter: 24px;
+  --gutter: 20px;
 }
 
 .rs-window {
@@ -38,7 +38,7 @@
 
 .rs-shell {
   display: grid;
-  grid-template-columns: 24% 50% 26%;
+  grid-template-columns: 26% 44% 30%;
   height: 100%;
   min-height: 0;
   background: #fff;
@@ -153,14 +153,19 @@
   gap: 6px;
 }
 
-.rs-thread-row strong {
+.rs-thread-row strong,
+.rs-name,
+.rs-mail {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rs-thread-row strong {
   color: #0f172a;
   font-size: 11px;
   font-weight: 650;
   line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .rs-thread-row span,
@@ -311,9 +316,12 @@
 
 .rs-draft-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  flex-wrap: wrap;
+}
+
+.rs-draft-grounded {
+  margin-top: 6px;
 }
 
 .rs-sparkle {
@@ -461,19 +469,23 @@
 
 .rs-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 8px 8px 0;
+  grid-template-columns: 0.82fr 1.38fr 1fr;
+  gap: 2px;
+  padding: 8px 6px 0;
 }
 
 .rs-tab {
   display: grid;
   place-items: center;
   height: 26px;
+  overflow: visible;
   border-radius: 6px;
   color: #64748b;
-  font-size: 10px;
+  padding: 0 1px;
+  font-size: 8.5px;
   font-weight: 650;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 .rs-tab[data-active] {
@@ -567,4 +579,12 @@
 
 .rs .ss-stage[data-layout='compact'] .rs-btn {
   min-width: 68px;
+}
+
+.rs .ss-stage[data-layout='compact'] .rs-draft-title {
+  white-space: normal;
+}
+
+.rs .ss-stage[data-layout='compact'] .rs-sources-body {
+  padding-bottom: 14px;
 }

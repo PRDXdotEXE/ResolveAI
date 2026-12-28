@@ -13,6 +13,17 @@ test('landing page shows live API health and primary navigation', async ({ page 
       name: 'Smarter Support. Always in Control.',
     }),
   ).toBeVisible();
+  await expect(page.locator('[data-surface="dark-landing"]')).toBeVisible();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+    )
+    .toBe('rgb(11, 15, 26)');
+  await expect
+    .poll(async () =>
+      page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    )
+    .toBe('rgb(11, 15, 26)');
   await expect(page.getByText('AI that assists. Never takes over.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Live API status' })).toBeVisible();
   await expect(page.getByText('API live').first()).toBeVisible();
@@ -23,6 +34,11 @@ test('landing page shows live API health and primary navigation', async ({ page 
   await page.getByRole('link', { name: 'Open Customer Chat' }).click();
   await expect(page).toHaveURL(/\/chat$/);
   await expect(page.getByRole('heading', { name: 'Customer Chat' })).toBeVisible();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+    )
+    .toBe('rgb(248, 250, 252)');
 
   await page.goto('/');
   await page.getByRole('link', { name: 'Open Agent Inbox' }).click();

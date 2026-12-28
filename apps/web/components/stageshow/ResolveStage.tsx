@@ -41,7 +41,7 @@ const REPLY =
 const POLICY_EXCERPT =
   'Opened items can be returned within 30 days when the original packaging is intact. Keep the receipt with the return.';
 
-const REST = { wide: { x: 470, y: 300 }, compact: { x: 210, y: 360 } };
+const REST = { wide: { x: 400, y: 280 }, compact: { x: 210, y: 360 } };
 
 async function script(a: Act<Scene>) {
   await a.wait(900);
@@ -85,9 +85,9 @@ export function ResolveStage() {
     <div className="rs-host" id="resolve-stage">
       <Stage<Scene>
         className="rs"
-        width={760}
-        height={548}
-        compact={{ below: 420, width: 358, height: 668 }}
+        width={640}
+        height={500}
+        compact={{ below: 420, width: 358, height: 704 }}
         initial={initial}
         poster={poster}
         script={script}
@@ -150,7 +150,6 @@ function Queue() {
         <div className="rs-thread-copy">
           <div className="rs-thread-row">
             <strong>Sarah Wilson</strong>
-            <span>2m</span>
           </div>
           <p>Refund question</p>
           <div className="rs-thread-meta">
@@ -166,7 +165,6 @@ function Queue() {
         <div className="rs-thread-copy">
           <div className="rs-thread-row">
             <strong>Jordan Lee</strong>
-            <span>18m</span>
           </div>
           <p>Where is my shipment?</p>
           <div className="rs-thread-meta">
@@ -181,7 +179,6 @@ function Queue() {
         <div className="rs-thread-copy">
           <div className="rs-thread-row">
             <strong>Priya Shah</strong>
-            <span>1h</span>
           </div>
           <p>Need to update billing</p>
           <div className="rs-thread-meta">
@@ -239,11 +236,11 @@ function Main({ scene, compact }: { scene: Scene; compact: boolean }) {
                 </span>{' '}
                 confidence · 1 citation
               </p>
-              <span className="rs-pill rs-pill-grounded">
-                <span className="rs-dot" aria-hidden />
-                Grounded
-              </span>
             </div>
+            <span className="rs-pill rs-pill-grounded rs-draft-grounded">
+              <span className="rs-dot" aria-hidden />
+              Grounded
+            </span>
             <div
               className="rs-meter"
               role="meter"

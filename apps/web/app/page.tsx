@@ -105,12 +105,12 @@ export default function HomePage() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-12 overflow-x-hidden px-5 py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:py-24">
+        <section className="mx-auto grid max-w-6xl items-center gap-10 overflow-x-hidden px-5 py-16 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.24fr)] lg:gap-12 lg:py-24">
           <div>
             <p className="text-sm font-medium tracking-[0.18em] text-[var(--ai-accent)] uppercase">
               ResolveAI
             </p>
-            <h1 className="mt-4 max-w-xl text-5xl leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[64px]">
+            <h1 className="mt-4 max-w-xl text-5xl leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[56px]">
               Smarter Support. Always in <span className="gradient-text">Control</span>.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[var(--marketing-muted)] sm:text-lg">

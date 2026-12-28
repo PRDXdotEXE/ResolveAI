@@ -74,6 +74,12 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+html:has([data-surface='dark-landing']),
+body:has([data-surface='dark-landing']) {
+  background-color: #0b0f1a;
+  overscroll-behavior-y: none;
+}
+
 button,
 a,
 input,
