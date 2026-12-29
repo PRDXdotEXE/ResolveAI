@@ -73,6 +73,20 @@ pnpm db:seed     # upserts demo users, KB docs, and golden EvalCases
 
 `db:deploy` applies committed migrations and does not prompt. Re-running `db:seed` updates the same demo rows. Local schema iteration can still use `pnpm db:migrate` (`prisma migrate dev`).
 
+On Render, run migrations in the **Build Command** (`pnpm db:deploy`) and set the **Start Command** to `pnpm --filter @resolveai/api start`. The longer start command `pnpm --filter @resolveai/api exec prisma migrate deploy && pnpm --filter @resolveai/api db:seed && pnpm --filter @resolveai/api start` re-runs migrate and seed on every boot, which makes a cold start slower. Seed once after the first deploy if you need the demo accounts.
+
+## Keeping the free Render API warm
+
+Render free web services spin down after **15 minutes** with no inbound traffic. The next request then waits about **50–70 seconds** while the instance wakes, which is why the Vercel landing page can show **API offline** or **Waking API…**.
+
+This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-awake.yml`](.github/workflows/keep-render-awake.yml), that `GET`s the public `/health` URL every **10 minutes**. That interval stays under Render’s 15-minute idle window, so a recruiter hitting the live site should find the API already running.
+
+- The workflow uses the repository variable `RENDER_HEALTH_URL` when it is set, and otherwise falls back to `https://resolveai-api-oej8.onrender.com/health`.
+- `/health` is public and cheap: it runs `SELECT 1` and a pgvector extension check. It does not call Gemini.
+- GitHub scheduled workflows can start a few minutes late. They are also **auto-disabled after 60 days of no repository activity**. Re-enable the workflow from the Actions tab if that happens.
+- One always-on free Render web service uses about 720 hours in a 30-day month, which fits inside Render’s **750 free instance hours/month**.
+- Optional backup: point a free external monitor (UptimeRobot or cron-job.org) at the same `/health` URL every 5–10 minutes.
+
 ## Commands
 
 | Command                       | What it does                                         |
