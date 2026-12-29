@@ -172,7 +172,11 @@ describe('AI drafts API', () => {
     expect(approved.status).toBe(200);
     const body = ApproveDraftResponseSchema.parse(approved.body);
     expect(body.draft.status).toBe('APPROVED');
-    expect(body.message.body).toBe(draft.draftText);
+    expect(body.draft.citations).toEqual(draft.citations);
+    expect(body.draft.draftText).toBe(draft.draftText);
+    expect(body.message.body).not.toMatch(/\[[A-Za-z0-9_-]{8,}\]/);
+    expect(body.message.body).toContain('Based on our support policy');
+    expect(body.draft.finalText).toBe(body.message.body);
     expect(body.message.senderId).toBe(agent.userId);
 
     const again = await request(app)
@@ -180,6 +184,32 @@ describe('AI drafts API', () => {
       .set('Authorization', `Bearer ${agent.token}`)
       .send({});
     expect(again.status).toBe(409);
+  });
+
+  it('strips raw chunk ids from an edited reply while keeping citation json', async () => {
+    const { agent, conversation } = await seedRefundConversation(app, db);
+    const generated = await request(app)
+      .post(`/api/conversations/${conversation.id}/draft`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({});
+    const draft = GenerateDraftResponseSchema.parse(generated.body).draft;
+    const chunkId = draft.citations[0]?.chunkId ?? 'missing-chunk';
+
+    const edited = await request(app)
+      .post(`/api/drafts/${draft.id}/edit-and-send`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({
+        editedBody: `Yes, you can request a refund within 14 days [${chunkId}].`,
+      });
+
+    expect(edited.status).toBe(200);
+    const body = EditAndSendDraftResponseSchema.parse(edited.body);
+    expect(body.draft.status).toBe('EDITED');
+    expect(body.draft.citations).toEqual(draft.citations);
+    expect(body.message.body).toBe(
+      'Yes, you can request a refund within 14 days.',
+    );
+    expect(body.message.body).not.toContain(chunkId);
   });
 
   it('edits and sends a pending draft while recording the edit summary', async () => {
@@ -201,6 +231,7 @@ describe('AI drafts API', () => {
     const body = EditAndSendDraftResponseSchema.parse(edited.body);
     expect(body.draft.status).toBe('EDITED');
     expect(body.draft.finalText).toContain('14 days');
+    expect(body.draft.citations).toEqual(draft.citations);
     expect(body.draft.editSummary?.levenshtein).toBeGreaterThan(0);
     expect(body.message.body).toContain('14 days');
   });

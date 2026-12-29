@@ -230,6 +230,15 @@ function createSeedStore(): Store {
         createdAt: '2026-12-28T10:00:02.000Z',
       },
       {
+        id: 'seed-msg-4',
+        conversationId: 'seed-conversation-billing',
+        senderId: CUSTOMER.id,
+        body: 'Any update on the duplicate charge?',
+        clientMessageId: 'seed-msg-4',
+        readAt: null,
+        createdAt: '2026-12-28T10:00:03.000Z',
+      },
+      {
         id: 'seed-msg-3',
         conversationId: 'seed-conversation-shipping',
         senderId: CUSTOMER.id,
@@ -438,13 +447,21 @@ function markPendingDraftsStale(conversationId: string): Draft[] {
   return stale;
 }
 
+function stripCitationIds(text: string, citations: Citation[]): string {
+  let next = text;
+  for (const citation of citations) {
+    next = next.replaceAll(`[${citation.chunkId}]`, '');
+  }
+  return next.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([.,;:!?])/g, '$1').trim();
+}
+
 function groundedDraft(conversation: Conversation, trigger: Message): Draft {
   return {
     id: nextId('draft'),
     conversationId: conversation.id,
     triggerMessageId: trigger.id,
     draftText:
-      'I compared the invoice IDs. Duplicate pending authorizations usually drop off within 3 business days, and settled duplicate charges are refunded after billing confirms the extra capture.',
+      'I compared the invoice IDs. Duplicate pending authorizations usually drop off within 3 business days, and settled duplicate charges are refunded after billing confirms the extra capture [chunk-billing-1].',
     citations: [
       {
         chunkId: 'chunk-billing-1',
@@ -787,8 +804,9 @@ function reviewDraft(req: Request, res: Response, status: 'APPROVED' | 'EDITED')
     sendError(res, 404, 'NOT_FOUND', 'Conversation not found');
     return;
   }
-  const body =
+  const rawBody =
     status === 'EDITED' ? String(req.body?.editedBody ?? '').trim() : draft.draftText;
+  const body = stripCitationIds(rawBody, draft.citations);
   if (!body) {
     sendError(res, 400, 'VALIDATION_ERROR', 'editedBody is required');
     return;

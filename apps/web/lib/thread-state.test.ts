@@ -9,6 +9,7 @@ import {
   createOptimisticMessage,
   createRequestGate,
   filterConversations,
+  inboxDraftArea,
   lastPersistedMessageId,
   latestDraft,
   replaceOptimisticMessage,
@@ -132,6 +133,88 @@ describe('thread state helpers', () => {
     const second = gate.next();
     expect(gate.isCurrent(first)).toBe(false);
     expect(gate.isCurrent(second)).toBe(true);
+  });
+
+  it('shows the draft area only while the latest message is from the customer', () => {
+    const customerTurn = [message({ id: 'm1', senderId: 'cust' })];
+    expect(
+      inboxDraftArea({
+        messages: customerTurn,
+        drafts: [draft({ status: 'PENDING', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }),
+    ).toEqual({
+      visible: true,
+      draft: draft({ status: 'PENDING', triggerMessageId: 'm1' }),
+    });
+
+    expect(
+      inboxDraftArea({
+        messages: [
+          ...customerTurn,
+          message({
+            id: 'm2',
+            senderId: 'agent',
+            createdAt: '2026-12-27T10:06:00.000Z',
+          }),
+        ],
+        drafts: [draft({ status: 'APPROVED', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }).visible,
+    ).toBe(false);
+  });
+
+  it('hides the draft area after approve, reject, or a manual agent reply', () => {
+    const customerTurn = [message({ id: 'm1', senderId: 'cust' })];
+    expect(
+      inboxDraftArea({
+        messages: customerTurn,
+        drafts: [draft({ status: 'REJECTED', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }).visible,
+    ).toBe(false);
+    expect(
+      inboxDraftArea({
+        messages: [
+          ...customerTurn,
+          createOptimisticMessage({
+            conversationId: 'c1',
+            senderId: 'agent',
+            body: 'Manual reply',
+            clientMessageId: 'uuid-agent',
+          }),
+        ],
+        drafts: [draft({ status: 'PENDING', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }).visible,
+    ).toBe(false);
+  });
+
+  it('shows the generate area again when a newer customer message arrives', () => {
+    const next = inboxDraftArea({
+      messages: [
+        message({ id: 'm1', senderId: 'cust' }),
+        message({
+          id: 'm2',
+          senderId: 'agent',
+          createdAt: '2026-12-27T10:06:00.000Z',
+        }),
+        message({
+          id: 'm3',
+          senderId: 'cust',
+          createdAt: '2026-12-27T10:07:00.000Z',
+        }),
+      ],
+      drafts: [
+        draft({
+          id: 'stale',
+          status: 'STALE',
+          triggerMessageId: 'm1',
+        }),
+      ],
+      customerId: 'cust',
+    });
+    expect(next).toEqual({ visible: true, draft: null });
   });
 
   it('allows review actions only on PENDING drafts', () => {

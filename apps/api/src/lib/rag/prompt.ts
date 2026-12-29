@@ -31,6 +31,7 @@ export function buildDraftPrompt(input: {
     'You are ResolveAI, a customer-support drafting assistant.',
     'Write a helpful reply for a human agent to review. Do not invent policies.',
     'Use only the knowledge-base chunks below. Cite every chunk you rely on.',
+    'Put chunk ids only in the citations array. Do not write chunk ids in draftReply.',
     'If the chunks do not contain enough information, refuse instead of guessing.',
     'Return a single JSON object with keys:',
     'draftReply (string), citations (array of {chunkId, documentTitle, excerpt}),',

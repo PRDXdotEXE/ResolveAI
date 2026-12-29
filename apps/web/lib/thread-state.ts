@@ -98,6 +98,43 @@ export function latestDraft(drafts: AiDraft[]): AiDraft | null {
   return drafts[0] ?? null;
 }
 
+export type InboxDraftArea = {
+  visible: boolean;
+  draft: AiDraft | null;
+};
+
+export function inboxDraftArea(input: {
+  messages: Message[];
+  drafts: AiDraft[];
+  customerId: string | null | undefined;
+}): InboxDraftArea {
+  const last = latestMessage(input.messages);
+  if (!last || !input.customerId || last.senderId !== input.customerId) {
+    return { visible: false, draft: null };
+  }
+
+  const turnDrafts = input.drafts.filter(
+    (draft) => draft.triggerMessageId === last.id,
+  );
+  const pending = turnDrafts.find((draft) => draft.status === 'PENDING') ?? null;
+
+  if (pending) {
+    return { visible: true, draft: pending };
+  }
+
+  const reviewed = turnDrafts.some(
+    (draft) =>
+      draft.status === 'APPROVED' ||
+      draft.status === 'EDITED' ||
+      draft.status === 'REJECTED',
+  );
+  if (reviewed) {
+    return { visible: false, draft: null };
+  }
+
+  return { visible: true, draft: null };
+}
+
 export function upsertDraft(drafts: AiDraft[], draft: AiDraft): AiDraft[] {
   const rest = drafts.filter((item) => item.id !== draft.id);
   return [draft, ...rest].sort((left, right) => {

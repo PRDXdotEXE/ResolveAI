@@ -42,6 +42,11 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
   await expect(
     page.getByText('Hi, I was charged twice for my last invoice. Can you help?'),
   ).toBeVisible();
+  if (!LIVE_E2E) {
+    await expect(
+      page.locator('section').getByText('Any update on the duplicate charge?'),
+    ).toBeVisible();
+  }
 
   await page.getByRole('button', { name: 'Generate AI Draft' }).click();
   await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
@@ -55,20 +60,53 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
 
   if (!LIVE_E2E) {
     await expect(
-      page.getByText('Account & Billing Support').first(),
+      page.getByRole('button', { name: '[1] Account & Billing Support' }),
     ).toBeVisible();
+    await expect(page.getByText(/\[chunk-billing-1\]/)).toHaveCount(0);
+    await expect(page.getByText(/\[1\]/).first()).toBeVisible();
   }
 
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('APPROVED', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toHaveCount(0);
+  await expect(page.getByText('PENDING', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByPlaceholder('Write a manual reply…')).toHaveValue('');
 
   const reply = uniqueLabel('E2E agent reply');
   await page.getByPlaceholder('Write a manual reply…').fill(reply);
   await page.getByRole('button', { name: 'Reply' }).click();
   await expect(page.locator('section').getByText(reply)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toHaveCount(0);
 });
 
-test('a new customer message marks a pending draft stale', async ({
+test('edit loads the draft into the composer and send records an edited reply', async ({
+  page,
+}) => {
+  test.skip(LIVE_E2E, 'Edit-and-send assertions use the mock draft text');
+
+  await loginAsDemoAgent(page);
+  await page
+    .getByRole('button', { name: /Billing question about last invoice/ })
+    .click();
+  await page.getByRole('button', { name: 'Generate AI Draft' }).click();
+  await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const composer = page.getByPlaceholder('Write a manual reply…');
+  await expect(composer).toHaveValue(/Duplicate pending authorizations/);
+  await expect(composer).not.toHaveValue(/chunk-billing-1/);
+
+  const edited = uniqueLabel('Edited billing reply');
+  await composer.fill(edited);
+  await page.getByRole('button', { name: 'Reply' }).click();
+  await expect(page.locator('section').getByText(edited)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toHaveCount(0);
+  await expect(composer).toHaveValue('');
+});
+
+test('a new customer message brings the draft area back', async ({
   page,
   request,
 }) => {
@@ -98,8 +136,9 @@ test('a new customer message marks a pending draft stale', async ({
   );
   expect(sent.ok()).toBeTruthy();
 
-  await expect(page.getByText('Stale draft')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toBeVisible();
+  await expect(page.getByText('PENDING', { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Approve', exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
 });

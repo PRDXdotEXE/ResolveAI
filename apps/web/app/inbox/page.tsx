@@ -16,6 +16,7 @@ import { MessageThread } from '@/components/MessageThread';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
+import { stripCitationIds } from '@/lib/citation-text';
 import { userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
@@ -40,6 +41,7 @@ import {
   applyReadReceipt,
   createOptimisticMessage,
   createRequestGate,
+  inboxDraftArea,
   isAgentRole,
   lastPersistedMessageId,
   latestDraft,
@@ -104,7 +106,7 @@ function AgentInboxPage() {
   const [sending, setSending] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [acting, setActing] = useState(false);
-  const [staleWarning, setStaleWarning] = useState(false);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const messagesRef = useRef(messages);
   const threadGate = useRef(createRequestGate());
@@ -117,6 +119,11 @@ function AgentInboxPage() {
     [conversations, selectedId],
   );
   const currentDraft = latestDraft(drafts);
+  const draftArea = inboxDraftArea({
+    messages,
+    drafts,
+    customerId: selected?.customerId,
+  });
   const visibleConversations = useMemo(() => {
     if (!user) {
       return conversations;
@@ -227,7 +234,8 @@ function AgentInboxPage() {
       setLoadingThread(true);
       setThreadError(null);
       setDraftError(null);
-      setStaleWarning(false);
+      setEditingDraftId(null);
+      setComposer('');
       try {
         const [detail, draftPage] = await Promise.all([
           api.conversations.getAllMessages(token, conversationId),
@@ -246,9 +254,6 @@ function AgentInboxPage() {
             unread: unreadCount(detail.messages, user.id),
           },
         }));
-        if (latestDraft(draftPage.drafts)?.status === 'STALE') {
-          setStaleWarning(true);
-        }
       } catch (caught) {
         if (threadGate.current.isCurrent(requestId)) {
           setThreadError(userFacingError(caught));
@@ -301,7 +306,6 @@ function AgentInboxPage() {
     const onDraftReady = ({ draft }: { draft: AiDraft }) => {
       if (draft.conversationId === selectedId) {
         setDrafts((current) => upsertDraft(current, draft));
-        setStaleWarning(false);
       }
     };
     const onDraftStale = (event: {
@@ -311,7 +315,7 @@ function AgentInboxPage() {
     }) => {
       if (event.conversationId === selectedId) {
         setDrafts((current) => applyDraftStale(current, event));
-        setStaleWarning(true);
+        setEditingDraftId(null);
       }
     };
 
@@ -449,6 +453,23 @@ function AgentInboxPage() {
     setComposer('');
     setSending(true);
     setThreadError(null);
+    setDraftError(null);
+    if (editingDraftId) {
+      try {
+        const result = await api.drafts.editAndSend(token, editingDraftId, {
+          editedBody: body,
+        });
+        setDrafts((current) => upsertDraft(current, result.draft));
+        setMessages((current) => applyIncomingMessage(current, result.message));
+        setEditingDraftId(null);
+      } catch (caught) {
+        setDraftError(userFacingError(caught));
+        setComposer(body);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     setMessages((current) => applyIncomingMessage(current, optimistic));
     try {
       if (socket?.connected) {
@@ -515,7 +536,7 @@ function AgentInboxPage() {
     try {
       const result = await api.drafts.generate(token, selectedId);
       setDrafts((current) => upsertDraft(current, result.draft));
-      setStaleWarning(false);
+      setEditingDraftId(null);
     } catch (caught) {
       setDraftError(userFacingError(caught));
     } finally {
@@ -524,15 +545,17 @@ function AgentInboxPage() {
   }
 
   async function handleApprove() {
-    if (!token || !currentDraft || acting) {
+    if (!token || !draftArea.draft || acting) {
       return;
     }
     setActing(true);
     setDraftError(null);
     try {
-      const result = await api.drafts.approve(token, currentDraft.id);
+      const result = await api.drafts.approve(token, draftArea.draft.id);
       setDrafts((current) => upsertDraft(current, result.draft));
       setMessages((current) => applyIncomingMessage(current, result.message));
+      setEditingDraftId(null);
+      setComposer('');
     } catch (caught) {
       setDraftError(userFacingError(caught));
     } finally {
@@ -540,34 +563,25 @@ function AgentInboxPage() {
     }
   }
 
-  async function handleEditAndSend(editedBody: string) {
-    if (!token || !currentDraft || acting) {
+  function handleEdit() {
+    if (!draftArea.draft) {
       return;
     }
-    setActing(true);
-    setDraftError(null);
-    try {
-      const result = await api.drafts.editAndSend(token, currentDraft.id, {
-        editedBody,
-      });
-      setDrafts((current) => upsertDraft(current, result.draft));
-      setMessages((current) => applyIncomingMessage(current, result.message));
-    } catch (caught) {
-      setDraftError(userFacingError(caught));
-    } finally {
-      setActing(false);
-    }
+    setComposer(stripCitationIds(draftArea.draft.draftText, draftArea.draft.citations));
+    setEditingDraftId(draftArea.draft.id);
   }
 
   async function handleReject() {
-    if (!token || !currentDraft || acting) {
+    if (!token || !draftArea.draft || acting) {
       return;
     }
     setActing(true);
     setDraftError(null);
     try {
-      const result = await api.drafts.reject(token, currentDraft.id);
+      const result = await api.drafts.reject(token, draftArea.draft.id);
       setDrafts((current) => upsertDraft(current, result.draft));
+      setEditingDraftId(null);
+      setComposer('');
     } catch (caught) {
       setDraftError(userFacingError(caught));
     } finally {
@@ -833,19 +847,24 @@ function AgentInboxPage() {
                 peerLabel={selected.subject}
               />
             )}
-            <AIDraftCard
-              key={currentDraft?.id ?? 'none'}
-              draft={currentDraft}
-              generating={generating}
-              acting={acting}
-              error={draftError}
-              staleWarning={staleWarning}
-              onGenerate={() => void handleGenerate()}
-              onApprove={() => void handleApprove()}
-              onEditAndSend={(editedBody) => void handleEditAndSend(editedBody)}
-              onReject={() => void handleReject()}
-              onOpenCitation={setCitation}
-            />
+            {draftArea.visible ? (
+              <AIDraftCard
+                key={draftArea.draft?.id ?? 'generate'}
+                draft={draftArea.draft}
+                generating={generating}
+                acting={acting}
+                error={draftError}
+                onGenerate={() => void handleGenerate()}
+                onApprove={() => void handleApprove()}
+                onEdit={handleEdit}
+                onReject={() => void handleReject()}
+                onOpenCitation={setCitation}
+              />
+            ) : draftError ? (
+              <p className="mx-4 mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+                {draftError}
+              </p>
+            ) : null}
             <Composer
               value={composer}
               onChange={setComposer}
@@ -860,7 +879,7 @@ function AgentInboxPage() {
                   stopTyping(socket, selectedId);
                 }
               }}
-              disabled={sending}
+              disabled={sending || acting}
               placeholder="Write a manual reply…"
               sendLabel="Reply"
             />
