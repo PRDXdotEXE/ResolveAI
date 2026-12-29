@@ -5,6 +5,7 @@ import {
   parseGeminiDraftOutput,
   refusalDraft,
 } from './citations.js';
+import { stripCitationIds } from './citationText.js';
 import { summarizeEdit } from './editDiff.js';
 import { hashEmbed } from './fake.js';
 import { buildDraftPrompt } from './prompt.js';
@@ -75,6 +76,16 @@ describe('prompt, citations, edits, and draft transitions', () => {
 
     expect(prompt).toContain('id=chunk_1');
     expect(prompt).toContain('Refund Policy');
+    expect(prompt).toContain('Do not write chunk ids in draftReply');
+  });
+
+  it('strips raw chunk ids from customer-facing draft text', () => {
+    expect(
+      stripCitationIds(
+        'Refunds take 14 days [cmy7h64zi00043ge0qvczu9gy].',
+        [{ chunkId: 'cmy7h64zi00043ge0qvczu9gy' }],
+      ),
+    ).toBe('Refunds take 14 days.');
   });
 
   it('parses structured Gemini JSON and drops fabricated citation ids', () => {

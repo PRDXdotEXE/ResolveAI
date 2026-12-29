@@ -108,3 +108,14 @@ The product loop is clickable, but interviewers still need a way to replay the c
 
 **Trade-offs**
 The stub keeps CI independent of Docker and Gemini, at the cost of not exercising pgvector or live model output. The load script measures a real process, so its numbers are environment-specific and are not checked into the README.
+
+### Entry #8 — Show the AI draft only while the customer is waiting
+
+**Problem**
+After an agent approved a draft, the inbox still showed the full AI Draft card, a faded Approve/Edit/Reject row, and Generate AI Draft above the composer. Gemini also copied knowledge-base chunk ids into the reply, so customers saw tokens such as `[cmy7h64zi00043ge0qvczu9gy]`.
+
+**Decision**
+The inbox draft area is derived from the thread: it appears only when the latest message is from the customer and that turn has not already been approved, edited, rejected, or answered. Approve, edit-and-send, reject, and a manual reply hide the card immediately from local state, and a reload uses the same rule. Edit copies the draft into the existing composer and send uses `POST /api/drafts/:id/edit-and-send`. The card renders `[1]`, `[2]` markers that match numbered source chips. Approve and edit-and-send strip chunk ids from `finalText` and the customer message on the server, while the stored `citations` JSON stays unchanged.
+
+**Trade-offs**
+Hiding the card after reject means the agent writes the next reply by hand unless the customer writes again. Keeping raw ids in `draftText` preserves the original model output for evals, at the cost of converting them in the UI and stripping them only when a reply is sent.

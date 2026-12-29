@@ -3,6 +3,10 @@
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { AiDraft, DraftCitation } from '@resolveai/shared';
+import {
+  citationChipLabel,
+  formatDraftCitationMarkers,
+} from '@/lib/citation-text';
 import { isDraftGrounded } from '@/lib/draft-grounding';
 import { confidencePercent } from '@/lib/format';
 import { canReviewDraft } from '@/lib/thread-state';
@@ -14,10 +18,9 @@ export function AIDraftCard({
   generating,
   acting,
   error,
-  staleWarning,
   onGenerate,
   onApprove,
-  onEditAndSend,
+  onEdit,
   onReject,
   onOpenCitation,
 }: {
@@ -25,20 +28,19 @@ export function AIDraftCard({
   generating: boolean;
   acting: boolean;
   error: string | null;
-  staleWarning: boolean;
   onGenerate: () => void;
   onApprove: () => void;
-  onEditAndSend: (editedBody: string) => void;
+  onEdit: () => void;
   onReject: () => void;
   onOpenCitation?: (citation: DraftCitation) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [editedBody, setEditedBody] = useState(draft?.draftText ?? '');
   const [localCitation, setLocalCitation] = useState<DraftCitation | null>(null);
   const reviewable = canReviewDraft(draft);
   const percent = confidencePercent(draft?.confidence ?? null);
-  const stale = staleWarning || draft?.status === 'STALE';
   const busy = generating || acting;
+  const displayText = draft
+    ? formatDraftCitationMarkers(draft.draftText, draft.citations)
+    : '';
 
   return (
     <div className="max-h-[min(24rem,48%)] shrink-0 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-3">
@@ -54,24 +56,6 @@ export function AIDraftCard({
         </button>
         {draft ? <DraftStatusBadge status={draft.status} /> : null}
       </div>
-
-      {stale ? (
-        <div className="mb-2 rounded-xl border border-[#FDBA74] bg-[#FFF7ED] p-3 text-sm text-[#9A3412]">
-          <p className="font-semibold">Stale draft</p>
-          <p className="mt-1 leading-5">
-            The customer wrote again, so this draft can no longer be sent. Regenerate
-            before approving.
-          </p>
-          <button
-            type="button"
-            onClick={onGenerate}
-            disabled={generating}
-            className="mt-2 h-8 rounded-md bg-[#C2410C] px-3 text-xs font-semibold text-white disabled:opacity-60"
-          >
-            Regenerate Draft
-          </button>
-        </div>
-      ) : null}
 
       {error ? (
         <p className="mb-2 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
@@ -132,20 +116,6 @@ export function AIDraftCard({
             </div>
           ) : null}
 
-          {editing && reviewable ? (
-            <textarea
-              value={editedBody}
-              onChange={(event) => setEditedBody(event.target.value)}
-              rows={6}
-              aria-label="Edited reply"
-              className="mt-3 w-full rounded-lg border border-[var(--ai-border)] bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-[var(--primary)]"
-            />
-          ) : (
-            <p className="mt-3 rounded-lg border border-[var(--ai-border)] bg-white p-3 text-sm leading-6 whitespace-pre-wrap text-[var(--text)]">
-              {draft.finalText ?? draft.draftText}
-            </p>
-          )}
-
           <div className="mt-3">
             <p className="text-xs font-medium text-[var(--text-secondary)]">
               {draft.citations.length} cited KB sources
@@ -156,8 +126,8 @@ export function AIDraftCard({
               </p>
             ) : (
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {draft.citations.map((citation) => (
-                  <li key={`${citation.chunkId}-${citation.documentTitle}`}>
+                {draft.citations.map((citation, index) => (
+                  <li key={`${citation.chunkId}-${citation.documentTitle}-${index}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -169,13 +139,17 @@ export function AIDraftCard({
                       }}
                       className="rounded-full border border-[var(--ai-border)] bg-white px-2.5 py-1 text-left text-xs font-medium text-[var(--primary-hover)] hover:bg-[var(--primary-light)]"
                     >
-                      {citation.documentTitle}
+                      {citationChipLabel(citation, draft.citations)}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
           </div>
+
+          <p className="mt-3 rounded-lg border border-[var(--ai-border)] bg-white p-3 text-sm leading-6 whitespace-pre-wrap text-[var(--text)]">
+            {displayText}
+          </p>
 
           <div className="sticky bottom-0 z-10 mt-3 grid gap-2 bg-[var(--primary-subtle)] pt-2 sm:grid-cols-3">
             <button
@@ -186,28 +160,14 @@ export function AIDraftCard({
             >
               {acting ? 'Sending…' : 'Approve'}
             </button>
-            {editing && reviewable ? (
-              <button
-                type="button"
-                onClick={() => onEditAndSend(editedBody)}
-                disabled={busy || !editedBody.trim()}
-                className="h-10 rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold disabled:opacity-50"
-              >
-                Send edited reply
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditedBody(draft.draftText);
-                  setEditing(true);
-                }}
-                disabled={!reviewable || busy}
-                className="h-10 rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Edit
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onEdit}
+              disabled={!reviewable || busy}
+              className="h-10 rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Edit
+            </button>
             <button
               type="button"
               onClick={onReject}

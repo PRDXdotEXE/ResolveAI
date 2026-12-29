@@ -10,6 +10,7 @@ import { emitDraftReady, emitDraftStale, emitMessageNew } from '../realtime/emit
 import { loadConversationForUser, type AuthedUser } from './conversations.js';
 import { AppError } from './errors.js';
 import { persistConversationMessage } from './messages.js';
+import { stripCitationIds } from './rag/citationText.js';
 import { summarizeEdit } from './rag/editDiff.js';
 import { generateGroundedReply } from './rag/generate.js';
 import { canTransitionDraft } from './rag/transitions.js';
@@ -128,14 +129,16 @@ export async function approveDraft(
   io?: InboxServer,
 ): Promise<{ draft: AiDraft; message: Message }> {
   const draft = await loadPendingDraft(db, draftId);
+  const citations = citationRefs(draft.citations);
+  const finalText = customerFacingDraftText(draft.draftText, citations);
   await claimPendingDraft(db, draft.id, {
     status: 'APPROVED',
-    finalText: draft.draftText,
+    finalText,
     editSummary: Prisma.JsonNull,
     reviewedById: user.id,
     reviewedAt: new Date(),
   });
-  return sendReviewedDraft(db, user, draft, draft.draftText, 'APPROVED', io);
+  return sendReviewedDraft(db, user, draft, finalText, 'APPROVED', io);
 }
 
 export async function editAndSendDraft(
@@ -146,15 +149,17 @@ export async function editAndSendDraft(
   io?: InboxServer,
 ): Promise<{ draft: AiDraft; message: Message }> {
   const draft = await loadPendingDraft(db, draftId);
-  const editSummary = summarizeEdit(draft.draftText, input.editedBody);
+  const citations = citationRefs(draft.citations);
+  const editedBody = customerFacingDraftText(input.editedBody, citations);
+  const editSummary = summarizeEdit(draft.draftText, editedBody);
   await claimPendingDraft(db, draft.id, {
     status: 'EDITED',
-    finalText: input.editedBody,
+    finalText: editedBody,
     editSummary: editSummary as Prisma.InputJsonValue,
     reviewedById: user.id,
     reviewedAt: new Date(),
   });
-  return sendReviewedDraft(db, user, draft, input.editedBody, 'EDITED', io);
+  return sendReviewedDraft(db, user, draft, editedBody, 'EDITED', io);
 }
 
 export async function rejectDraft(
@@ -265,6 +270,38 @@ async function reconcilePendingDrafts(
     conversationId,
     extras.map((draft) => serializeDraft({ ...draft, status: 'STALE' })),
   );
+}
+
+function citationRefs(citations: unknown): Array<{ chunkId: string }> {
+  if (!Array.isArray(citations)) {
+    return [];
+  }
+  return citations.flatMap((citation) => {
+    if (
+      citation &&
+      typeof citation === 'object' &&
+      'chunkId' in citation &&
+      typeof citation.chunkId === 'string'
+    ) {
+      return [{ chunkId: citation.chunkId }];
+    }
+    return [];
+  });
+}
+
+function customerFacingDraftText(
+  text: string,
+  citations: Array<{ chunkId: string }>,
+): string {
+  const cleaned = stripCitationIds(text, citations);
+  if (!cleaned) {
+    throw new AppError(
+      400,
+      'VALIDATION_ERROR',
+      'The reply is empty after removing citation ids',
+    );
+  }
+  return cleaned;
 }
 
 async function loadPendingDraft(db: PrismaClient, draftId: string | undefined) {

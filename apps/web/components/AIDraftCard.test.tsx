@@ -1,0 +1,83 @@
+/** @vitest-environment jsdom */
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { AiDraft } from '@resolveai/shared';
+import { AIDraftCard } from './AIDraftCard';
+
+afterEach(() => {
+  cleanup();
+});
+
+const draft: AiDraft = {
+  id: 'd1',
+  conversationId: 'c1',
+  triggerMessageId: 'm1',
+  draftText:
+    'Refunds are available within 14 days [cmy7h64zi00043ge0qvczu9gy].',
+  citations: [
+    {
+      chunkId: 'cmy7h64zi00043ge0qvczu9gy',
+      documentTitle: 'Refund Policy',
+      excerpt: 'Refunds are available within 14 days.',
+    },
+  ],
+  grounded: true,
+  refusalReason: null,
+  status: 'PENDING',
+  finalText: null,
+  latencyMs: 12,
+  tokenCost: 0.01,
+  confidence: 0.82,
+  needsHuman: false,
+  editSummary: null,
+  reviewedById: null,
+  reviewedAt: null,
+  createdAt: '2026-12-27T10:05:00.000Z',
+};
+
+describe('AIDraftCard', () => {
+  it('shows numbered citation markers and titled source chips', () => {
+    render(
+      <AIDraftCard
+        draft={draft}
+        generating={false}
+        acting={false}
+        error={null}
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={() => undefined}
+        onReject={() => undefined}
+      />,
+    );
+
+    expect(
+      screen.getByText('Refunds are available within 14 days [1].'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: '[1] Refund Policy' })).toBeVisible();
+    expect(screen.queryByText(/cmy7h64zi00043ge0qvczu9gy/)).toBeNull();
+  });
+
+  it('asks the parent to edit in the composer', async () => {
+    const onEdit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AIDraftCard
+        draft={draft}
+        generating={false}
+        acting={false}
+        error={null}
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={onEdit}
+        onReject={() => undefined}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Edited reply')).toBeNull();
+  });
+});

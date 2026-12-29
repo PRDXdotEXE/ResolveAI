@@ -3,6 +3,7 @@
 import { Check, CheckCheck } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { Message, PublicUser } from '@resolveai/shared';
+import { stripCitationIds } from '@/lib/citation-text';
 import { formatTime } from '@/lib/format';
 import { Avatar } from './Avatar';
 
@@ -51,7 +52,9 @@ export function MessageThread({
                   : 'rounded-bl-md border border-[var(--border)] bg-white text-[var(--text)]'
               } ${pending ? 'opacity-70' : ''}`}
             >
-              <p className="whitespace-pre-wrap break-words">{message.body}</p>
+              <p className="whitespace-pre-wrap break-words">
+                {stripCitationIds(message.body)}
+              </p>
               <p
                 className={`mt-1 flex items-center justify-end gap-1 text-[11px] ${
                   mine ? 'text-white/80' : 'text-[var(--text-secondary)]'

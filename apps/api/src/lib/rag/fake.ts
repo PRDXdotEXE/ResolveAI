@@ -129,8 +129,7 @@ function defaultGenerate(prompt: string): unknown {
   }
 
   return {
-    draftReply:
-      'Thanks for reaching out. Based on our support policy, I can help with this request.',
+    draftReply: `Thanks for reaching out. Based on our support policy, I can help with this request [${firstId}].`,
     citations: [
       {
         chunkId: firstId,
