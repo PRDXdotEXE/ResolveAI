@@ -12,6 +12,11 @@ test('agent can view golden cases, manage a custom case, and inspect a run', asy
   await page.getByRole('link', { name: 'Evaluations' }).click();
   await expect(page).toHaveURL(/\/evals$/);
   await expect(page.getByRole('heading', { name: 'Evals' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Learning replay' })).toBeVisible();
+  await expect(page.getByText('Offline demo run')).toBeVisible();
+  await expect(
+    page.getByText('Agents would edit 50% less with learning'),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Golden cases' })).toBeVisible();
   await expect(page.getByText('Refund window and unused item')).toBeVisible();
   await expect(page.getByText('Out of scope weather question')).toBeVisible();

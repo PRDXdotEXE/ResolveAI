@@ -98,6 +98,10 @@ function defaultGenerate(prompt: string): unknown {
     return labelReplyExample(prompt);
   }
 
+  if (prompt.includes('REPLAY_SIMILARITY_JUDGE')) {
+    return judgeReplaySimilarity(prompt);
+  }
+
   if (prompt.includes('EVAL_JUDGE')) {
     const expectedRefuse = /Expected behavior:\s*REFUSE/i.test(prompt);
     const actualRefuse = /Assistant refused:\s*yes/i.test(prompt);
@@ -132,8 +136,16 @@ function defaultGenerate(prompt: string): unknown {
     };
   }
 
+  const learned = prompt.includes(
+    'Examples of replies human agents approved (style and structure only; never use them as a source of facts or policy)',
+  );
+  const chunkBody = chunkContentAfter(prompt, firstId);
+  const draftReply = learned
+    ? learnedDraftFromChunk(chunkBody)
+    : 'Thanks for reaching out. Based on our support policy, I can help with this request.';
+
   return {
-    draftReply: `Thanks for reaching out. Based on our support policy, I can help with this request [${firstId}].`,
+    draftReply,
     citations: [
       {
         chunkId: firstId,
@@ -144,6 +156,60 @@ function defaultGenerate(prompt: string): unknown {
     confidence: 0.82,
     needsHuman: false,
     refusalReason: null,
+  };
+}
+
+function chunkContentAfter(prompt: string, chunkId: string): string {
+  const marker = `id=${chunkId}`;
+  const start = prompt.indexOf(marker);
+  if (start < 0) {
+    return '';
+  }
+  const afterTitle = prompt.indexOf('\n', start);
+  if (afterTitle < 0) {
+    return '';
+  }
+  const rest = prompt.slice(afterTitle + 1);
+  const nextChunk = rest.search(/\n\[chunk |\nExamples of replies|\nLessons from agent edits/);
+  return (nextChunk >= 0 ? rest.slice(0, nextChunk) : rest).trim();
+}
+
+function learnedDraftFromChunk(chunkBody: string): string {
+  const policy = chunkBody.replace(/\s+/g, ' ').trim();
+  const sentences = policy
+    .split(/(?<=\.)\s/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const sentence =
+    sentences.find((part) => part.split(/\s+/).length >= 8) ?? sentences[0] ?? '';
+  if (!sentence) {
+    return 'Thanks for reaching out. I checked the support policy and can help with this request.';
+  }
+  return sentence;
+}
+
+function judgeReplaySimilarity(prompt: string): unknown {
+  const draft = fieldAfter(prompt, 'Generated draft:');
+  const human = fieldAfter(prompt, 'Human reply:');
+  if (!draft || !human) {
+    return {
+      similarityScore: 0,
+      judgeReasoning: 'The fake similarity judge could not read both replies.',
+    };
+  }
+  const maxLen = Math.max(draft.length, human.length, 1);
+  let same = 0;
+  const limit = Math.min(draft.length, human.length);
+  for (let index = 0; index < limit; index += 1) {
+    if (draft[index] === human[index]) {
+      same += 1;
+    }
+  }
+  const similarityScore = Number((same / maxLen).toFixed(4));
+  return {
+    similarityScore,
+    judgeReasoning:
+      'Offline demo similarity is a deterministic character overlap, not a Gemini judgment.',
   };
 }
 

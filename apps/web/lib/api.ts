@@ -19,9 +19,12 @@ import {
   UpdateConversationStatusResponseSchema,
   CreateEvalCaseResponseSchema,
   CreateEvalRunResponseSchema,
+  CreateReplayRunResponseSchema,
   EvalCaseListResponseSchema,
   EvalRunDetailResponseSchema,
   EvalRunListResponseSchema,
+  ReplayRunDetailResponseSchema,
+  ReplayRunListResponseSchema,
   type ApproveDraftResponse,
   type AuthResponse,
   type ConversationDetailQuery,
@@ -59,9 +62,13 @@ import {
   type CreateEvalCaseResponse,
   type CreateEvalRunRequest,
   type CreateEvalRunResponse,
+  type CreateReplayRunRequest,
+  type CreateReplayRunResponse,
   type EvalCaseListResponse,
   type EvalRunDetailResponse,
   type EvalRunListResponse,
+  type ReplayRunDetailResponse,
+  type ReplayRunListResponse,
 } from '@resolveai/shared';
 import { getApiBaseUrl } from './config';
 import { ApiClientError, parseApiErrorBody } from './errors';
@@ -488,6 +495,25 @@ export const api = {
         method: 'POST',
         token,
         body: input,
+      });
+    },
+    listReplayRuns(token: string): Promise<ReplayRunListResponse> {
+      return request('/api/evals/replay', ReplayRunListResponseSchema, { token });
+    },
+    getReplayRun(token: string, runId: string): Promise<ReplayRunDetailResponse> {
+      return request(`/api/evals/replay/${runId}`, ReplayRunDetailResponseSchema, {
+        token,
+      });
+    },
+    createReplayRun(
+      token: string,
+      input: CreateReplayRunRequest = {},
+    ): Promise<CreateReplayRunResponse> {
+      return request('/api/evals/replay', CreateReplayRunResponseSchema, {
+        method: 'POST',
+        token,
+        body: input,
+        timeoutMs: 120_000,
       });
     },
   },

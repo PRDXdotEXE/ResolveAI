@@ -28,7 +28,11 @@ type MemoryExampleDb = PrismaClient & {
   }>;
   searchSimilarExamples?: (
     embedding: number[],
-    options: { topK: number; conversationId?: string },
+    options: {
+      topK: number;
+      conversationId?: string;
+      excludeExampleIds?: string[];
+    },
   ) => RetrievedExample[];
 };
 
@@ -63,6 +67,7 @@ export async function retrieveSimilarExamples(
     topK: number;
     minSimilarity: number;
     conversationId?: string;
+    excludeExampleIds?: string[];
   },
 ): Promise<RetrievedExample[]> {
   const memory = db as MemoryExampleDb;
@@ -73,26 +78,36 @@ export async function retrieveSimilarExamples(
         ? rankMemoryExamples(memory.__replyExamples, embedding, options)
         : await queryPgvectorExamples(db, embedding, options);
 
+  const excluded = new Set(options.excludeExampleIds ?? []);
   return rows
-    .filter((row) => row.similarity >= options.minSimilarity)
+    .filter(
+      (row) =>
+        row.similarity >= options.minSimilarity &&
+        !excluded.has(row.id) &&
+        row.conversationId !== options.conversationId,
+    )
     .slice(0, options.topK);
 }
 
 export async function loadFrequentLessons(
   db: PrismaClient,
   limit: number,
+  options: { excludeConversationId?: string } = {},
 ): Promise<FrequentLesson[]> {
   const now = Date.now();
-  if (lessonCache && lessonCache.expiresAt > now) {
+  const useCache = !options.excludeConversationId;
+  if (useCache && lessonCache && lessonCache.expiresAt > now) {
     return lessonCache.lessons.slice(0, limit);
   }
 
   const memory = db as MemoryExampleDb;
   const lessons = Array.isArray(memory.__replyExamples)
-    ? rankMemoryLessons(memory.__replyExamples, limit)
-    : await queryFrequentLessons(db, limit);
+    ? rankMemoryLessons(memory.__replyExamples, limit, options.excludeConversationId)
+    : await queryFrequentLessons(db, limit, options.excludeConversationId);
 
-  lessonCache = { expiresAt: now + LESSON_CACHE_MS, lessons };
+  if (useCache) {
+    lessonCache = { expiresAt: now + LESSON_CACHE_MS, lessons };
+  }
   return lessons.slice(0, limit);
 }
 
@@ -103,10 +118,15 @@ export function clearLessonCache(): void {
 async function queryPgvectorExamples(
   db: PrismaClient,
   embedding: number[],
-  options: { topK: number; conversationId?: string },
+  options: {
+    topK: number;
+    conversationId?: string;
+    excludeExampleIds?: string[];
+  },
 ): Promise<RetrievedExample[]> {
   const vectorLiteral = toVectorLiteral(embedding);
   const conversationId = options.conversationId ?? '';
+  const fetchLimit = options.topK + (options.excludeExampleIds?.length ?? 0);
   const rows = await db.$queryRaw<
     Array<{
       id: string;
@@ -131,7 +151,7 @@ async function queryPgvectorExamples(
       AND outcome IN ('APPROVED', 'EDITED')
       AND "conversationId" <> ${conversationId}
     ORDER BY "questionEmbedding" <=> ${vectorLiteral}::vector ASC
-    LIMIT ${options.topK}
+    LIMIT ${fetchLimit}
   `;
 
   return rows.map((row) => ({
@@ -147,7 +167,22 @@ async function queryPgvectorExamples(
 async function queryFrequentLessons(
   db: PrismaClient,
   limit: number,
+  excludeConversationId?: string,
 ): Promise<FrequentLesson[]> {
+  if (excludeConversationId) {
+    return db.$queryRaw<FrequentLesson[]>`
+      SELECT MIN(lesson) AS lesson, COUNT(*)::int AS count
+      FROM "ReplyExample"
+      WHERE active = true
+        AND lesson IS NOT NULL
+        AND length(trim(lesson)) > 0
+        AND "conversationId" <> ${excludeConversationId}
+      GROUP BY lower(trim(lesson))
+      ORDER BY count DESC, lesson ASC
+      LIMIT ${limit}
+    `;
+  }
+
   return db.$queryRaw<FrequentLesson[]>`
     SELECT MIN(lesson) AS lesson, COUNT(*)::int AS count
     FROM "ReplyExample"
@@ -163,8 +198,13 @@ async function queryFrequentLessons(
 function rankMemoryExamples(
   rows: NonNullable<MemoryExampleDb['__replyExamples']>,
   embedding: number[],
-  options: { topK: number; conversationId?: string },
+  options: {
+    topK: number;
+    conversationId?: string;
+    excludeExampleIds?: string[];
+  },
 ): RetrievedExample[] {
+  const excluded = new Set(options.excludeExampleIds ?? []);
   return rows
     .filter(
       (row) =>
@@ -172,7 +212,8 @@ function rankMemoryExamples(
         row.sentReply &&
         (row.outcome === 'APPROVED' || row.outcome === 'EDITED') &&
         row.questionEmbedding &&
-        row.conversationId !== options.conversationId,
+        row.conversationId !== options.conversationId &&
+        !excluded.has(row.id),
     )
     .map((row) => ({
       id: row.id,
@@ -189,10 +230,14 @@ function rankMemoryExamples(
 function rankMemoryLessons(
   rows: NonNullable<MemoryExampleDb['__replyExamples']>,
   limit: number,
+  excludeConversationId?: string,
 ): FrequentLesson[] {
   const groups = new Map<string, FrequentLesson>();
   for (const row of rows) {
     if (!row.active || !row.lesson?.trim()) {
+      continue;
+    }
+    if (excludeConversationId && row.conversationId === excludeConversationId) {
       continue;
     }
     const key = row.lesson.trim().toLowerCase();

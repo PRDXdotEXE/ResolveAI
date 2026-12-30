@@ -149,6 +149,67 @@ type EvalRun = {
   results: EvalResult[];
 };
 
+type ReplayRun = {
+  id: string;
+  kind: 'REPLAY';
+  promptVersion: string;
+  baselinePromptVersion: string;
+  chatModel: string;
+  embeddingModel: string;
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
+  totalCases: number;
+  offlineDemo: boolean;
+  meanBaselineChange: number | null;
+  meanLearningChange: number | null;
+  medianBaselineChange: number | null;
+  medianLearningChange: number | null;
+  improvedShare: number | null;
+  editReductionPct: number | null;
+  baselineGroundedness: number | null;
+  learningGroundedness: number | null;
+  groundednessDelta: number | null;
+  groundingRegressed: boolean | null;
+  baselineCitationAccuracy: number | null;
+  learningCitationAccuracy: number | null;
+  latencyDeltaMs: number | null;
+  tokenDelta: number | null;
+  costDeltaUsd: number | null;
+  estimatedCostUsd: number;
+  createdById: string;
+  createdAt: string;
+  completedAt: string | null;
+  results: Array<{
+    id: string;
+    runId: string;
+    exampleId: string;
+    conversationId: string;
+    question: string;
+    humanReply: string;
+    outcome: 'APPROVED' | 'EDITED';
+    baselineDraft: string;
+    learningDraft: string;
+    baselineChangeRatio: number;
+    learningChangeRatio: number;
+    improved: boolean;
+    baselineGrounded: boolean;
+    learningGrounded: boolean;
+    baselineGroundedness: number | null;
+    learningGroundedness: number | null;
+    baselineCitationCorrect: boolean;
+    learningCitationCorrect: boolean;
+    baselineSimilarity: number | null;
+    learningSimilarity: number | null;
+    baselineLatencyMs: number;
+    learningLatencyMs: number;
+    baselineTokens: number;
+    learningTokens: number;
+    baselineCostUsd: number;
+    learningCostUsd: number;
+    learnedFromIds: string[];
+    error: string | null;
+  }>;
+};
+
 type Store = {
   users: User[];
   tokens: Map<string, string>;
@@ -158,6 +219,7 @@ type Store = {
   documents: KbDocument[];
   cases: EvalCase[];
   runs: EvalRun[];
+  replayRuns: ReplayRun[];
   examples: Array<{
     id: string;
     draftId: string;
@@ -316,6 +378,7 @@ function createSeedStore(): Store {
       ),
     ],
     runs: [],
+    replayRuns: [seedReplayRun()],
     examples: [
       {
         id: 'seed-example-1',
@@ -353,6 +416,74 @@ function createSeedStore(): Store {
       },
     ],
     seq: 1,
+  };
+}
+
+function seedReplayRun(): ReplayRun {
+  const stamp = '2026-12-30T09:00:00.000Z';
+  return {
+    id: 'seed-replay-run',
+    kind: 'REPLAY',
+    promptVersion: 'v3-learning',
+    baselinePromptVersion: 'v2',
+    chatModel: 'fake-gemini',
+    embeddingModel: 'fake-embedding',
+    status: 'COMPLETED',
+    totalCases: 1,
+    offlineDemo: true,
+    meanBaselineChange: 0.8,
+    meanLearningChange: 0.4,
+    medianBaselineChange: 0.8,
+    medianLearningChange: 0.4,
+    improvedShare: 1,
+    editReductionPct: 0.5,
+    baselineGroundedness: 0.92,
+    learningGroundedness: 0.92,
+    groundednessDelta: 0,
+    groundingRegressed: false,
+    baselineCitationAccuracy: 1,
+    learningCitationAccuracy: 1,
+    latencyDeltaMs: 4,
+    tokenDelta: 20,
+    costDeltaUsd: 0,
+    estimatedCostUsd: 0,
+    createdById: AGENT.id,
+    createdAt: stamp,
+    completedAt: stamp,
+    results: [
+      {
+        id: 'seed-replay-case',
+        runId: 'seed-replay-run',
+        exampleId: 'seed-example-1',
+        conversationId: 'seed-learn-billing',
+        question: 'I was charged twice for my last invoice. Can you help?',
+        humanReply:
+          'Please share both invoice IDs. Settled duplicate charges are refunded after billing confirms the extra capture.',
+        outcome: 'EDITED',
+        baselineDraft: 'Thanks for reaching out. I can help with this request.',
+        learningDraft:
+          'Thanks for reaching out. Settled duplicate charges are refunded after billing confirms the extra capture.',
+        baselineChangeRatio: 0.8,
+        learningChangeRatio: 0.4,
+        improved: true,
+        baselineGrounded: true,
+        learningGrounded: true,
+        baselineGroundedness: 0.92,
+        learningGroundedness: 0.92,
+        baselineCitationCorrect: true,
+        learningCitationCorrect: true,
+        baselineSimilarity: 0.2,
+        learningSimilarity: 0.6,
+        baselineLatencyMs: 20,
+        learningLatencyMs: 24,
+        baselineTokens: 40,
+        learningTokens: 60,
+        baselineCostUsd: 0,
+        learningCostUsd: 0,
+        learnedFromIds: ['seed-example-2'],
+        error: null,
+      },
+    ],
   };
 }
 
@@ -1077,6 +1208,76 @@ app.get('/api/evals/runs/:id', (req, res) => {
     return;
   }
   res.status(200).json({ run });
+});
+
+app.get('/api/evals/replay', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user || !requireAgent(user, res)) {
+    return;
+  }
+  res.status(200).json({
+    runs: store.replayRuns.map((run) => ({
+      id: run.id,
+      kind: run.kind,
+      promptVersion: run.promptVersion,
+      baselinePromptVersion: run.baselinePromptVersion,
+      chatModel: run.chatModel,
+      embeddingModel: run.embeddingModel,
+      status: run.status,
+      totalCases: run.totalCases,
+      offlineDemo: run.offlineDemo,
+      meanBaselineChange: run.meanBaselineChange,
+      meanLearningChange: run.meanLearningChange,
+      medianBaselineChange: run.medianBaselineChange,
+      medianLearningChange: run.medianLearningChange,
+      improvedShare: run.improvedShare,
+      editReductionPct: run.editReductionPct,
+      baselineGroundedness: run.baselineGroundedness,
+      learningGroundedness: run.learningGroundedness,
+      groundednessDelta: run.groundednessDelta,
+      groundingRegressed: run.groundingRegressed,
+      baselineCitationAccuracy: run.baselineCitationAccuracy,
+      learningCitationAccuracy: run.learningCitationAccuracy,
+      latencyDeltaMs: run.latencyDeltaMs,
+      tokenDelta: run.tokenDelta,
+      costDeltaUsd: run.costDeltaUsd,
+      estimatedCostUsd: run.estimatedCostUsd,
+      createdById: run.createdById,
+      createdAt: run.createdAt,
+      completedAt: run.completedAt,
+    })),
+  });
+});
+
+app.get('/api/evals/replay/:id', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user || !requireAgent(user, res)) {
+    return;
+  }
+  const run = store.replayRuns.find((item) => item.id === req.params.id);
+  if (!run) {
+    sendError(res, 404, 'NOT_FOUND', 'Replay run not found');
+    return;
+  }
+  res.status(200).json({ run });
+});
+
+app.post('/api/evals/replay', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user) {
+    return;
+  }
+  if (user.role !== 'ADMIN') {
+    sendError(res, 403, 'FORBIDDEN', 'Insufficient permissions');
+    return;
+  }
+  const run = seedReplayRun();
+  run.id = nextId('replay-run');
+  run.createdById = user.id;
+  run.createdAt = nowIso();
+  run.completedAt = run.createdAt;
+  store.replayRuns.unshift(run);
+  res.status(201).json({ run });
 });
 
 app.post('/api/evals/runs', (req, res) => {

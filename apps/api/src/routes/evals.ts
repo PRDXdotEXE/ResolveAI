@@ -4,9 +4,13 @@ import {
   CreateEvalCaseResponseSchema,
   CreateEvalRunRequestSchema,
   CreateEvalRunResponseSchema,
+  CreateReplayRunRequestSchema,
+  CreateReplayRunResponseSchema,
   EvalCaseListResponseSchema,
   EvalRunDetailResponseSchema,
   EvalRunListResponseSchema,
+  ReplayRunDetailResponseSchema,
+  ReplayRunListResponseSchema,
 } from '@resolveai/shared';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { AuthedUser } from '../lib/conversations.js';
@@ -19,6 +23,11 @@ import {
   listEvalCases,
   listEvalRuns,
 } from '../lib/evals.js';
+import {
+  executeReplayRun,
+  getReplayRun,
+  listReplayRuns,
+} from '../lib/evals/replay.js';
 import type { AiRuntime } from '../lib/rag/types.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
@@ -82,6 +91,43 @@ export function createEvalsRouter(db: PrismaClient, ai: AiRuntime): ExpressRoute
       next(error);
     }
   });
+
+  evalsRouter.get('/replay', async (_req, res, next) => {
+    try {
+      const runs = await listReplayRuns(db);
+      const body = ReplayRunListResponseSchema.parse({ runs });
+      res.status(200).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  evalsRouter.get('/replay/:id', async (req, res, next) => {
+    try {
+      const run = await getReplayRun(db, routeParam(req.params.id));
+      const body = ReplayRunDetailResponseSchema.parse({ run });
+      res.status(200).json(body);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  evalsRouter.post(
+    '/replay',
+    requireRole('ADMIN'),
+    limitEvalRuns,
+    async (req, res, next) => {
+      try {
+        const user = requireUser(req.user);
+        const input = parseWithSchema(CreateReplayRunRequestSchema, req.body ?? {});
+        const run = await executeReplayRun(db, ai, user, input);
+        const body = CreateReplayRunResponseSchema.parse({ run });
+        res.status(201).json(body);
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   evalsRouter.post('/runs', limitEvalRuns, async (req, res, next) => {
     try {

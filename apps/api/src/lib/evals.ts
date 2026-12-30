@@ -69,6 +69,7 @@ export async function deleteEvalCase(
 
 export async function listEvalRuns(db: PrismaClient): Promise<EvalRunSummary[]> {
   const rows = await db.evalRun.findMany({
+    where: { kind: 'GOLDEN' },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
   return rows.map(serializeEvalRunSummary);
@@ -83,7 +84,7 @@ export async function getEvalRun(
   }
 
   const run = await db.evalRun.findUnique({ where: { id: runId } });
-  if (!run) {
+  if (!run || run.kind === 'REPLAY') {
     throw new AppError(404, 'NOT_FOUND', 'Eval run not found');
   }
 
@@ -103,6 +104,7 @@ export async function executeEvalRun(
 
   const run = await db.evalRun.create({
     data: {
+      kind: 'GOLDEN',
       promptVersion: input.promptVersion ?? DEFAULT_PROMPT_VERSION,
       chatModel: ai.chatModel,
       embeddingModel: ai.embeddingModel,
