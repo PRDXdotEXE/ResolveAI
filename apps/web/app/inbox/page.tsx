@@ -867,7 +867,10 @@ function AgentInboxPage() {
                 onOpenCitation={setCitation}
               />
             ) : draftError ? (
-              <p className="mx-4 mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+              <p
+                role="alert"
+                className="mx-4 mt-3 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]"
+              >
                 {draftError}
               </p>
             ) : null}

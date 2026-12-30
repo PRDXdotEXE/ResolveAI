@@ -567,6 +567,33 @@ async function seedReplyExamples(customerId: string, agentId: string): Promise<v
       },
     });
 
+    if (
+      (sample.outcome === 'APPROVED' || sample.outcome === 'EDITED') &&
+      sample.sentReply
+    ) {
+      const repliedAt = new Date(message.createdAt.getTime() + 1_000);
+      await prisma.message.upsert({
+        where: {
+          conversationId_senderId_clientMessageId: {
+            conversationId,
+            senderId: agentId,
+            clientMessageId: `${sample.id}-agent-reply`,
+          },
+        },
+        update: {
+          body: sample.sentReply,
+          senderId: agentId,
+        },
+        create: {
+          conversationId,
+          senderId: agentId,
+          body: sample.sentReply,
+          clientMessageId: `${sample.id}-agent-reply`,
+          createdAt: repliedAt,
+        },
+      });
+    }
+
     const draftId = `${sample.id}-draft`;
     await prisma.aiDraft.upsert({
       where: { id: draftId },

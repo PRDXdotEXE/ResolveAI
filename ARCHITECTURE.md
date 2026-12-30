@@ -130,3 +130,14 @@ Keep `/api/auth/demo` as a lookup and token sign. Warm `/health` as soon as the 
 
 **Trade-offs**
 A 5-minute ping uses free instance hours to keep the demo snappy. GitHub cron can still skip runs, so an external monitor remains necessary. The dashboard Start Command change is manual; until it is pasted in, a cold start still pays the migrate/seed cost.
+
+### Entry #10 — Keep Generate available while the customer is still waiting
+
+**Problem**
+On the live inbox, most demo learning threads ended with an unanswered customer message, but the AI draft card and Generate button never appeared. `POST /api/conversations/:id/draft` still returned 201. The inbox hid the card whenever that customer turn already had an approved, edited, or rejected draft. Seed stored those reviewed drafts without posting the agent reply, so the customer still looked unanswered and the agent had no way to generate.
+
+**Decision**
+`inboxDraftArea` now keys only off the latest message and a pending draft for that turn. If the customer spoke last, the card stays visible: a pending draft can be reviewed, otherwise Generate is available. Approve and edit-and-send still hide the card because they append the agent reply. Seed now writes that reply for approved and edited demo examples so those threads look answered after the next seed. Generation errors stay on the card as an alert.
+
+**Trade-offs**
+Rejecting a draft leaves Generate on screen so the agent can request another suggestion instead of being forced into a manual reply. Threads whose latest message is already from the agent stay quiet.

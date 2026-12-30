@@ -141,4 +141,26 @@ describe('AIDraftCard', () => {
       screen.getByText('Edited: Can I get a refund with my receipt?'),
     ).toBeVisible();
   });
+
+  it('shows a visible error when draft generation fails', () => {
+    render(
+      <AIDraftCard
+        draft={null}
+        generating={false}
+        acting={false}
+        error="The AI draft service could not complete this request."
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={() => undefined}
+        onReject={() => undefined}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The AI draft service could not complete this request.',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Generate AI Draft' }),
+    ).toBeVisible();
+  });
 });

@@ -164,15 +164,8 @@ describe('thread state helpers', () => {
     ).toBe(false);
   });
 
-  it('hides the draft area after approve, reject, or a manual agent reply', () => {
+  it('hides the draft area after a manual agent reply', () => {
     const customerTurn = [message({ id: 'm1', senderId: 'cust' })];
-    expect(
-      inboxDraftArea({
-        messages: customerTurn,
-        drafts: [draft({ status: 'REJECTED', triggerMessageId: 'm1' })],
-        customerId: 'cust',
-      }).visible,
-    ).toBe(false);
     expect(
       inboxDraftArea({
         messages: [
@@ -188,6 +181,31 @@ describe('thread state helpers', () => {
         customerId: 'cust',
       }).visible,
     ).toBe(false);
+  });
+
+  it('keeps Generate available while the customer is still waiting after a reviewed draft', () => {
+    const customerTurn = [message({ id: 'm1', senderId: 'cust' })];
+    expect(
+      inboxDraftArea({
+        messages: customerTurn,
+        drafts: [draft({ status: 'EDITED', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }),
+    ).toEqual({ visible: true, draft: null });
+    expect(
+      inboxDraftArea({
+        messages: customerTurn,
+        drafts: [draft({ status: 'REJECTED', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }),
+    ).toEqual({ visible: true, draft: null });
+    expect(
+      inboxDraftArea({
+        messages: customerTurn,
+        drafts: [draft({ status: 'APPROVED', triggerMessageId: 'm1' })],
+        customerId: 'cust',
+      }),
+    ).toEqual({ visible: true, draft: null });
   });
 
   it('shows the generate area again when a newer customer message arrives', () => {
