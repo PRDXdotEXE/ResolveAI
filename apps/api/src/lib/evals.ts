@@ -26,7 +26,7 @@ import {
 } from './serialize.js';
 
 const EVAL_CONCURRENCY = 3;
-const DEFAULT_PROMPT_VERSION = 'v1';
+const DEFAULT_PROMPT_VERSION = 'v3-learning';
 
 export async function listEvalCases(db: PrismaClient): Promise<EvalCase[]> {
   const rows = await db.evalCase.findMany({

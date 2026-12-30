@@ -150,6 +150,7 @@ Copy `.env.example`. Use placeholder values only; never commit secrets.
 | `GEMINI_CHAT_MODEL`      | Chat model override                              | `gemini-3.5-flash-lite`                                                   |
 | `GEMINI_EMBEDDING_MODEL` | Embedding model override                         | `gemini-embedding-001`                                                    |
 | `AI_TIMEOUT_MS`          | Gemini request timeout                           | `15000`                                                                   |
+| `LEARNING_ENABLED`       | Include past approved replies in draft prompts   | `true`                                                                    |
 | `WEB_ORIGIN`             | CORS / Socket.IO origin                          | `http://localhost:3000,http://127.0.0.1:3000`                             |
 
 Default Vitest suites mock Prisma and Gemini. Set `RUN_DB_TESTS=1` to enable the live `/health` database test.

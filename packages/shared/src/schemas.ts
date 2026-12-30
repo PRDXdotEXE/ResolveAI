@@ -226,6 +226,13 @@ export const EditSummarySchema = z.object({
 });
 export type EditSummary = z.infer<typeof EditSummarySchema>;
 
+export const LearnedFromExampleSchema = z.object({
+  id: z.string(),
+  questionSnippet: z.string(),
+  outcome: z.enum(['APPROVED', 'EDITED']),
+});
+export type LearnedFromExample = z.infer<typeof LearnedFromExampleSchema>;
+
 export const AiDraftSchema = z.object({
   id: z.string(),
   conversationId: z.string(),
@@ -241,6 +248,7 @@ export const AiDraftSchema = z.object({
   confidence: z.number().nullable(),
   needsHuman: z.boolean(),
   editSummary: EditSummarySchema.nullable(),
+  learnedFrom: z.array(LearnedFromExampleSchema).optional(),
   reviewedById: z.string().nullable(),
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),

@@ -173,6 +173,17 @@ export type MemoryPrisma = PrismaClient & {
   __evalRuns: EvalRunRecord[];
   __evalCaseResults: EvalCaseResultRecord[];
   __replyExamples: ReplyExampleRecord[];
+  searchSimilarExamples?: (
+    embedding: number[],
+    options: { topK: number; conversationId?: string },
+  ) => Array<{
+    id: string;
+    conversationId: string;
+    customerMessage: string;
+    sentReply: string;
+    outcome: 'APPROVED' | 'EDITED';
+    similarity: number;
+  }>;
   searchSimilarChunks: (
     embedding: number[],
     topK: number,

@@ -1,6 +1,7 @@
 import {
   DraftCitationSchema,
   EditSummarySchema,
+  LearnedFromExampleSchema,
   type AiDraft,
   type Conversation,
   type EvalCase,
@@ -96,6 +97,7 @@ type DraftRecord = {
   confidence?: number | null;
   needsHuman?: boolean;
   editSummary?: unknown;
+  generationMeta?: unknown;
   reviewedById: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
@@ -113,6 +115,9 @@ type KbDocumentRecord = {
 export function serializeDraft(draft: DraftRecord): AiDraft {
   const citations = DraftCitationSchema.array().safeParse(draft.citations);
   const editSummary = EditSummarySchema.nullable().safeParse(draft.editSummary ?? null);
+  const learnedFrom = LearnedFromExampleSchema.array().safeParse(
+    readLearnedFrom(draft.generationMeta),
+  );
 
   return {
     id: draft.id,
@@ -129,10 +134,21 @@ export function serializeDraft(draft: DraftRecord): AiDraft {
     confidence: draft.confidence ?? null,
     needsHuman: draft.needsHuman ?? false,
     editSummary: editSummary.success ? editSummary.data : null,
+    learnedFrom: learnedFrom.success ? learnedFrom.data : [],
     reviewedById: draft.reviewedById,
     reviewedAt: draft.reviewedAt ? draft.reviewedAt.toISOString() : null,
     createdAt: draft.createdAt.toISOString(),
   };
+}
+
+function readLearnedFrom(generationMeta: unknown): unknown {
+  if (!generationMeta || typeof generationMeta !== 'object') {
+    return [];
+  }
+  if ('learnedFrom' in generationMeta) {
+    return generationMeta.learnedFrom;
+  }
+  return [];
 }
 
 type EvalCaseRecord = {
