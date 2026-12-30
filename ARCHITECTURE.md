@@ -119,3 +119,14 @@ The inbox draft area is derived from the thread: it appears only when the latest
 
 **Trade-offs**
 Hiding the card after reject means the agent writes the next reply by hand unless the customer writes again. Keeping raw ids in `draftText` preserves the original model output for evals, at the cost of converting them in the UI and stripping them only when a reply is sent.
+
+### Entry #9 — Keep sign-in fast by treating cold start as the real bottleneck
+
+**Problem**
+Opening the live app sometimes made demo sign-in, password login, and registration sit for a long time. The auth handlers themselves were already cheap: demo login is a user lookup plus JWT, and bcrypt cost is 10. The delay came from a sleeping Render free instance whose Start Command re-ran pnpm, migrate, and seed before Node listened.
+
+**Decision**
+Keep `/api/auth/demo` as a lookup and token sign. Warm `/health` as soon as the web app loads, send the auth request immediately, and show a free-tier wake message only if the request is slow. Ping `/health` every 5 minutes and retry through `502`s long enough to cover a cold boot. Document the Render dashboard change that starts `node apps/api/dist/index.js` and moves `prisma migrate deploy` into the Build Command.
+
+**Trade-offs**
+A 5-minute ping uses free instance hours to keep the demo snappy. GitHub cron can still skip runs, so an external monitor remains necessary. The dashboard Start Command change is manual; until it is pasted in, a cold start still pays the migrate/seed cost.

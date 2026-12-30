@@ -12,10 +12,12 @@ export function createHealthRouter(db: PrismaClient = prisma): ExpressRouter {
 
   healthRouter.get('/health', async (_req, res) => {
     try {
-      await db.$queryRaw`SELECT 1`;
-      const extensions = await db.$queryRaw<Array<{ extname: string }>>`
-        SELECT extname FROM pg_extension WHERE extname = 'vector'
-      `;
+      const [, extensions] = await Promise.all([
+        db.$queryRaw`SELECT 1`,
+        db.$queryRaw<Array<{ extname: string }>>`
+          SELECT extname FROM pg_extension WHERE extname = 'vector'
+        `,
+      ]);
       const body: HealthResponse = HealthOkResponseSchema.parse({
         status: 'ok',
         db: 'up',

@@ -73,19 +73,49 @@ pnpm db:seed     # upserts demo users, KB docs, and golden EvalCases
 
 `db:deploy` applies committed migrations and does not prompt. Re-running `db:seed` updates the same demo rows. Local schema iteration can still use `pnpm db:migrate` (`prisma migrate dev`).
 
-On Render, run migrations in the **Build Command** (`pnpm db:deploy`) and set the **Start Command** to `pnpm --filter @resolveai/api start`. The longer start command `pnpm --filter @resolveai/api exec prisma migrate deploy && pnpm --filter @resolveai/api db:seed && pnpm --filter @resolveai/api start` re-runs migrate and seed on every boot, which makes a cold start slower. Seed once after the first deploy if you need the demo accounts.
+On Render, keep migrate in the **Build Command** and start Node directly. A measured cold start on 2026-12-30 took **105.5 seconds** because the live Start Command was:
+
+```bash
+pnpm --filter @resolveai/api exec prisma migrate deploy && pnpm --filter @resolveai/api db:seed && pnpm --filter @resolveai/api start
+```
+
+That boot downloaded pnpm through Corepack (~24s), ran migrate (~9s), re-seeded demo data (~27s), and only then started the API. Paste these dashboard values:
+
+**Build Command**
+
+```bash
+corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile --prod=false && pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api build && pnpm --filter @resolveai/api exec prisma migrate deploy
+```
+
+**Start Command**
+
+```bash
+node apps/api/dist/index.js
+```
+
+Seed once from a Render shell, or locally against the production `DATABASE_URL`, after the first deploy:
+
+```bash
+pnpm db:seed
+```
+
+Prefer Neon’s pooled connection string (`-pooler` in the hostname) for `DATABASE_URL`. Direct URLs still work, but the pooler is the better default for a sleeping free-tier API.
+
+[`render.yaml`](./render.yaml) records the same Build and Start commands. The live service was created in the dashboard, so merging that file does not change Render by itself.
 
 ## Keeping the free Render API warm
 
-Render free web services spin down after **15 minutes** with no inbound traffic. The next request then waits about **50–70 seconds** while the instance wakes, which is why the Vercel landing page can show **API offline** or **Waking API…**.
+Render free web services spin down after **15 minutes** with no inbound traffic. After a sleep, sign-in waits for the whole cold start. On 2026-12-30 that wait was **105.5 seconds** for `GET /health`. Once the API was awake, `POST /api/auth/demo` returned in about **0.3 seconds** and password login in about **0.8–1.0 seconds**.
 
-This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-awake.yml`](.github/workflows/keep-render-awake.yml), that `GET`s the public `/health` URL every **10 minutes**. That interval stays under Render’s 15-minute idle window, so a recruiter hitting the live site should find the API already running.
+This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-awake.yml`](.github/workflows/keep-render-awake.yml), that `GET`s the public `/health` URL every **5 minutes**. The job keeps retrying through `502` responses for up to 3 minutes, because a cold boot can outlast a short curl retry loop.
 
 - The workflow uses the repository variable `RENDER_HEALTH_URL` when it is set, and otherwise falls back to `https://resolveai-api-oej8.onrender.com/health`.
 - `/health` is public and cheap: it runs `SELECT 1` and a pgvector extension check. It does not call Gemini.
-- GitHub scheduled workflows can start a few minutes late. They are also **auto-disabled after 60 days of no repository activity**. Re-enable the workflow from the Actions tab if that happens.
+- GitHub scheduled workflows can start late or skip runs. From 2026-12-29 13:46 UTC to 2026-12-30 01:50 UTC the previous 10-minute workflow ran only three times, with gaps of about 7 hours and 5 hours. Two of those runs failed after ~52 seconds of `502`s, which is shorter than the measured 105-second boot.
+- GitHub also **auto-disables** scheduled workflows after 60 days of no repository activity. Re-enable the workflow from the Actions tab if that happens.
 - One always-on free Render web service uses about 720 hours in a 30-day month, which fits inside Render’s **750 free instance hours/month**.
-- Optional backup: point a free external monitor (UptimeRobot or cron-job.org) at the same `/health` URL every 5–10 minutes.
+- Required backup: point a free external monitor (UptimeRobot or cron-job.org) at `https://resolveai-api-oej8.onrender.com/health` every 5 minutes. GitHub cron alone is not reliable enough to keep the free instance awake.
+- Vercel Hobby cron jobs run once per day, so they cannot replace a 5-minute ping.
 
 ## Commands
 

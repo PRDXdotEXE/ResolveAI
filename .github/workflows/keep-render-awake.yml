@@ -2,19 +2,23 @@ name: Keep Render awake
 
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    # Every 5 minutes. Render free web services sleep after 15 minutes idle.
+    # GitHub cron often starts late, so a 5-minute target leaves slack before
+    # that 15-minute window. GitHub may still skip runs; keep an external
+    # monitor on the same /health URL as a backup.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 concurrency:
   group: keep-render-awake
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     env:
       HEALTH_URL: ${{ vars.RENDER_HEALTH_URL || 'https://resolveai-api-oej8.onrender.com/health' }}
     steps:
@@ -23,33 +27,79 @@ jobs:
           set -euo pipefail
 
           body_file="$(mktemp)"
-          metrics_file="$(mktemp)"
-          trap 'rm -f "$body_file" "$metrics_file"' EXIT
+          trap 'rm -f "$body_file"' EXIT
 
+          # Cold starts currently take ~105s because the Start Command runs
+          # pnpm, migrate, and seed before Node listens. Keep retrying through
+          # 502s until /health returns 200 or 3 minutes have passed.
+          deadline_s=$((SECONDS + 180))
+          attempt=0
+          last_code="000"
+          last_seconds="0"
           start_ms="$(date +%s%3N)"
-          set +e
-          curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors --max-time 90 \
-            --output "$body_file" \
-            --write-out '%{http_code} %{time_total}' \
-            "$HEALTH_URL" > "$metrics_file"
-          curl_status=$?
-          set -e
+
+          while (( SECONDS < deadline_s )); do
+            attempt=$((attempt + 1))
+            set +e
+            last_latency="$(
+              curl --silent --show-error --max-time 120 \
+                --output "$body_file" \
+                --write-out '%{http_code} %{time_total}' \
+                "$HEALTH_URL"
+            )"
+            curl_status=$?
+            set -e
+
+            last_code="$(awk '{print $1}' <<<"$last_latency")"
+            last_seconds="$(awk '{print $2}' <<<"$last_latency")"
+            last_code="${last_code:-000}"
+            last_seconds="${last_seconds:-0}"
+
+            echo "Attempt ${attempt}: HTTP ${last_code} in ${last_seconds}s (curl exit ${curl_status})"
+
+            if [ "$curl_status" -eq 0 ] && [ "$last_code" = "200" ]; then
+              end_ms="$(date +%s%3N)"
+              elapsed_ms="$((end_ms - start_ms))"
+              {
+                echo "### Keep Render awake"
+                echo
+                echo "- URL: \`${HEALTH_URL}\`"
+                echo "- HTTP status: \`${last_code}\`"
+                echo "- Last request latency: \`${last_seconds}s\`"
+                echo "- Attempts: \`${attempt}\`"
+                echo "- Total elapsed: \`${elapsed_ms}ms\`"
+                echo
+                echo '```'
+                cat "$body_file" || true
+                echo
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+
+              echo "Health URL: ${HEALTH_URL}"
+              echo "HTTP status: ${last_code}"
+              echo "Last request latency: ${last_seconds}s"
+              echo "Attempts: ${attempt}"
+              echo "Total elapsed: ${elapsed_ms}ms"
+              echo "Response body:"
+              cat "$body_file" || true
+              echo
+              exit 0
+            fi
+
+            sleep 5
+          done
+
           end_ms="$(date +%s%3N)"
-
-          http_code="$(awk '{print $1}' "$metrics_file")"
-          curl_seconds="$(awk '{print $2}' "$metrics_file")"
           elapsed_ms="$((end_ms - start_ms))"
-          http_code="${http_code:-000}"
-          curl_seconds="${curl_seconds:-0}"
-
           {
             echo "### Keep Render awake"
             echo
             echo "- URL: \`${HEALTH_URL}\`"
-            echo "- HTTP status: \`${http_code}\`"
-            echo "- Last request latency: \`${curl_seconds}s\`"
-            echo "- Total elapsed (including retries): \`${elapsed_ms}ms\`"
-            echo "- curl exit code: \`${curl_status}\`"
+            echo "- HTTP status: \`${last_code}\`"
+            echo "- Last request latency: \`${last_seconds:-0}s\`"
+            echo "- Attempts: \`${attempt}\`"
+            echo "- Total elapsed: \`${elapsed_ms}ms\`"
+            echo "- Result: failed after retry window"
             echo
             echo '```'
             cat "$body_file" || true
@@ -57,15 +107,8 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "Health URL: ${HEALTH_URL}"
-          echo "HTTP status: ${http_code}"
-          echo "Last request latency: ${curl_seconds}s"
-          echo "Total elapsed: ${elapsed_ms}ms"
+          echo "Health check failed after retrying for 180s. Last HTTP status: ${last_code}"
           echo "Response body:"
           cat "$body_file" || true
           echo
-
-          if [ "$curl_status" -ne 0 ]; then
-            echo "Health check failed after retries."
-            exit "$curl_status"
-          fi
+          exit 1

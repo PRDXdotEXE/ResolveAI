@@ -11,6 +11,10 @@ if (!connectionString && process.env.NODE_ENV !== 'test') {
 
 const adapter = new PrismaPg({
   connectionString: connectionString ?? '',
+  // Fail fast if Neon is still waking instead of hanging the auth request.
+  connectionTimeoutMillis: 15_000,
+  idleTimeoutMillis: 30_000,
+  max: 5,
 });
 
 export const prisma = new PrismaClient({ adapter });

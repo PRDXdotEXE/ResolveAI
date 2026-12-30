@@ -173,6 +173,30 @@ async function seedKnowledgeBase(): Promise<void> {
   const embeddings = apiKey ? createGeminiProviders({ apiKey }).embeddings : undefined;
 
   for (const sample of SAMPLE_DOCUMENTS) {
+    const chunks = chunkText(sample.content);
+    const existing = await prisma.kbDocument.findUnique({
+      where: { id: sample.id },
+      include: {
+        chunks: {
+          select: { content: true, chunkIndex: true },
+          orderBy: { chunkIndex: 'asc' },
+        },
+      },
+    });
+    const unchanged =
+      existing !== null &&
+      existing.title === sample.title &&
+      existing.content === sample.content &&
+      existing.chunks.length === chunks.length &&
+      existing.chunks.every(
+        (chunk, index) =>
+          chunk.chunkIndex === chunks[index]?.index &&
+          chunk.content === chunks[index]?.content,
+      );
+    if (unchanged) {
+      continue;
+    }
+
     const document = await prisma.kbDocument.upsert({
       where: { id: sample.id },
       update: {
@@ -188,7 +212,6 @@ async function seedKnowledgeBase(): Promise<void> {
       },
     });
 
-    const chunks = chunkText(sample.content);
     const vectors = embeddings
       ? await embeddings.embed(chunks.map((chunk) => chunk.content))
       : [];

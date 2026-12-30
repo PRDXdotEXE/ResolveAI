@@ -57,15 +57,23 @@ import {
 import { getApiBaseUrl } from './config';
 import { ApiClientError, parseApiErrorBody } from './errors';
 
+const AUTH_TIMEOUT_MS = 120_000;
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   token?: string | null;
   body?: unknown;
   query?: Record<string, string | number | undefined>;
   allowStatuses?: number[];
+  timeoutMs?: number;
+  retryTransient?: boolean;
 };
 
-async function request<T>(
+function isTransientStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+async function requestOnce<T>(
   path: string,
   schema: { parse: (value: unknown) => T } | null,
   options: RequestOptions = {},
@@ -79,6 +87,12 @@ async function request<T>(
     }
   }
 
+  const controller = options.timeoutMs ? new AbortController() : null;
+  const timer =
+    controller && options.timeoutMs
+      ? setTimeout(() => controller.abort(), options.timeoutMs)
+      : null;
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -89,6 +103,7 @@ async function request<T>(
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller?.signal,
     });
   } catch {
     throw new ApiClientError(
@@ -96,6 +111,10 @@ async function request<T>(
       'NETWORK_ERROR',
       'Could not reach the ResolveAI API. Check that the server is running.',
     );
+  } finally {
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 
   if (response.status === 204) {
@@ -142,10 +161,39 @@ async function request<T>(
   }
 }
 
+async function request<T>(
+  path: string,
+  schema: { parse: (value: unknown) => T } | null,
+  options: RequestOptions = {},
+): Promise<T> {
+  try {
+    return await requestOnce(path, schema, options);
+  } catch (error) {
+    const transient =
+      options.retryTransient === true &&
+      ((error instanceof ApiClientError &&
+        (error.status === 0 || isTransientStatus(error.status))) ||
+        error instanceof TypeError);
+    if (!transient) {
+      throw error;
+    }
+    return requestOnce(path, schema, options);
+  }
+}
+
+export function warmApi(): void {
+  const url = new URL('/health', `${getApiBaseUrl()}/`);
+  void fetch(url, { method: 'GET', cache: 'no-store' }).catch(() => undefined);
+}
+
 export const api = {
   health: {
     get(): Promise<HealthResponse> {
-      return request('/health', HealthResponseSchema, { allowStatuses: [503] });
+      return request('/health', HealthResponseSchema, {
+        allowStatuses: [503],
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retryTransient: true,
+      });
     },
   },
   auth: {
@@ -153,22 +201,32 @@ export const api = {
       return request('/api/auth/register', AuthResponseSchema, {
         method: 'POST',
         body: input,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retryTransient: true,
       });
     },
     login(input: LoginRequest): Promise<AuthResponse> {
       return request('/api/auth/login', AuthResponseSchema, {
         method: 'POST',
         body: input,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retryTransient: true,
       });
     },
     demoLogin(input: DemoLoginRequest): Promise<AuthResponse> {
       return request('/api/auth/demo', AuthResponseSchema, {
         method: 'POST',
         body: input,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retryTransient: true,
       });
     },
     me(token: string): Promise<MeResponse> {
-      return request('/api/auth/me', MeResponseSchema, { token });
+      return request('/api/auth/me', MeResponseSchema, {
+        token,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retryTransient: true,
+      });
     },
   },
   conversations: {

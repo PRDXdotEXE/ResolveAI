@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, warmApi } from './api';
 import { ApiClientError } from './errors';
 
 afterEach(() => {
@@ -76,6 +76,38 @@ describe('typed API client', () => {
     const result = await api.evals.listCases('jwt-token');
     expect(result.cases).toHaveLength(1);
     expect(result.cases[0]?.expectedDocTitle).toBe('Refund Policy');
+  });
+
+  it('retries a transient demo login failure once', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          token: 'jwt-token',
+          user: {
+            id: 'u1',
+            email: 'casey@resolveai.demo',
+            name: 'Casey Customer',
+            role: 'CUSTOMER',
+            createdAt: '2026-12-27T10:00:00.000Z',
+          },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await api.auth.demoLogin({ role: 'CUSTOMER' });
+    expect(result.user.email).toBe('casey@resolveai.demo');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('warms the API with a fire-and-forget health request', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { status: 'ok' }));
+    vi.stubGlobal('fetch', fetchMock);
+    warmApi();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const firstCall = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(firstCall[0])).toContain('/health');
   });
 
   it('accepts a 503 health payload as a typed status card', async () => {
