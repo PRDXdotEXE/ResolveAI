@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api';
+import { api, warmApi } from './api';
 import { ApiClientError } from './errors';
 
 afterEach(() => {
@@ -78,10 +78,10 @@ describe('typed API client', () => {
     expect(result.cases[0]?.expectedDocTitle).toBe('Refund Policy');
   });
 
-  it('retries a 502 while the API is waking and then logs in', async () => {
+  it('retries a transient demo login failure once', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
       .mockResolvedValueOnce(
         jsonResponse(200, {
           token: 'jwt-token',
@@ -99,6 +99,15 @@ describe('typed API client', () => {
     const result = await api.auth.demoLogin({ role: 'CUSTOMER' });
     expect(result.user.email).toBe('casey@resolveai.demo');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('warms the API with a fire-and-forget health request', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { status: 'ok' }));
+    vi.stubGlobal('fetch', fetchMock);
+    warmApi();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const firstCall = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(String(firstCall[0])).toContain('/health');
   });
 
   it('accepts a 503 health payload as a typed status card', async () => {

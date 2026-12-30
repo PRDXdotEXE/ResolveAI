@@ -15,14 +15,13 @@ import type {
   PublicUser,
   RegisterRequest,
 } from '@resolveai/shared';
-import { api } from '@/lib/api';
+import { api, warmApi } from '@/lib/api';
 import {
   clearStoredToken,
   readStoredToken,
   writeStoredToken,
 } from '@/lib/auth-storage';
 import { isApiClientError, userFacingError } from '@/lib/errors';
-import { wakeApi } from '@/lib/wake-api';
 
 type AuthContextValue = {
   user: PublicUser | null;
@@ -43,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    warmApi();
 
     async function restoreSession() {
       const stored = readStoredToken();
@@ -50,12 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setLoading(false);
         }
-        void wakeApi();
         return;
       }
 
       try {
-        await wakeApi();
         const me = await restoreCurrentUser(stored);
         if (!cancelled) {
           setToken(stored);
@@ -151,7 +149,7 @@ async function restoreCurrentUser(token: string) {
       if (isApiClientError(error) && error.status === 401) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
     }
   }
   throw lastError;

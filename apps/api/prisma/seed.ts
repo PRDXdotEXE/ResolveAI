@@ -178,6 +178,40 @@ async function seedKnowledgeBase(): Promise<void> {
       : createFakeAiRuntime().embeddings;
 
   for (const sample of SAMPLE_DOCUMENTS) {
+    const chunks = chunkText(sample.content);
+    const existing = await prisma.kbDocument.findUnique({
+      where: { id: sample.id },
+      include: {
+        chunks: {
+          select: { content: true, chunkIndex: true },
+          orderBy: { chunkIndex: 'asc' },
+        },
+      },
+    });
+    const unchanged =
+      existing !== null &&
+      existing.title === sample.title &&
+      existing.content === sample.content &&
+      existing.chunks.length === chunks.length &&
+      existing.chunks.every(
+        (chunk, index) =>
+          chunk.chunkIndex === chunks[index]?.index &&
+          chunk.content === chunks[index]?.content,
+      );
+    const embeddedCount =
+      existing === null
+        ? 0
+        : (
+            await prisma.$queryRaw<Array<{ count: bigint }>>`
+              SELECT COUNT(*)::bigint AS count
+              FROM "KbChunk"
+              WHERE "documentId" = ${sample.id} AND embedding IS NOT NULL
+            `
+          )[0]?.count ?? 0n;
+    if (unchanged && Number(embeddedCount) === chunks.length) {
+      continue;
+    }
+
     const document = await prisma.kbDocument.upsert({
       where: { id: sample.id },
       update: {
@@ -193,7 +227,6 @@ async function seedKnowledgeBase(): Promise<void> {
       },
     });
 
-    const chunks = chunkText(sample.content);
     const vectors = embeddings
       ? await embeddings.embed(chunks.map((chunk) => chunk.content))
       : [];

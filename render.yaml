@@ -1,0 +1,12 @@
+# Render Blueprint for the ResolveAI API.
+# The live service was created in the dashboard, so merging this file does not
+# change Start Command by itself. Paste the commands below into the dashboard.
+services:
+  - type: web
+    name: resolveai-api
+    runtime: node
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    buildCommand: corepack enable && corepack prepare pnpm@10.33.4 --activate && pnpm install --frozen-lockfile --prod=false && pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api build && pnpm --filter @resolveai/api exec prisma migrate deploy
+    startCommand: node apps/api/dist/index.js

@@ -6,7 +6,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { LoginRequestSchema, RegisterRequestSchema } from '@resolveai/shared';
 import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
-import { wakeApi } from '@/lib/wake-api';
 import { useAuth } from './AuthProvider';
 
 type AuthTab = 'signin' | 'register';
@@ -28,19 +27,15 @@ export function AuthPanel({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<'form' | 'customer' | 'agent' | null>(null);
-  const [waking, setWaking] = useState(true);
+  const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    void wakeApi().finally(() => {
-      if (!cancelled) {
-        setWaking(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (!pending) {
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -53,6 +48,7 @@ export function AuthPanel({
       setError(parsed.error.issues[0]?.message ?? 'Check the form and try again.');
       return;
     }
+    setSlow(false);
     setPending('form');
     try {
       if (tab === 'register') {
@@ -64,11 +60,13 @@ export function AuthPanel({
       setError(userFacingError(caught));
     } finally {
       setPending(null);
+      setSlow(false);
     }
   }
 
   async function signInDemo(kind: 'customer' | 'agent') {
     setError(null);
+    setSlow(false);
     setPending(kind);
     try {
       await loginDemo({ role: kind === 'customer' ? 'CUSTOMER' : 'AGENT' });
@@ -76,6 +74,7 @@ export function AuthPanel({
       setError(userFacingError(caught));
     } finally {
       setPending(null);
+      setSlow(false);
     }
   }
 
@@ -86,9 +85,6 @@ export function AuthPanel({
           {title}
         </h1>
         <p className="text-sm leading-6 text-[var(--text-secondary)]">{subtitle}</p>
-        {waking ? (
-          <p className="text-sm text-[var(--text-secondary)]">Waking API…</p>
-        ) : null}
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -119,6 +115,12 @@ export function AuthPanel({
           </p>
         </div>
       </div>
+
+      {slow ? (
+        <p className="mt-4 rounded-lg bg-[var(--surface-secondary)] px-3 py-2 text-sm text-[var(--text-secondary)]">
+          Waking server, this can take up to a minute on the free tier.
+        </p>
+      ) : null}
 
       <div className="mt-6 flex rounded-lg bg-[var(--surface-secondary)] p-1">
         <button
