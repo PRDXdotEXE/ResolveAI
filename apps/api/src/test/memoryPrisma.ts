@@ -277,6 +277,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   const replyExamples: ReplyExampleRecord[] = [];
   let sequence = 0;
   let clock = Date.now();
+  let transactionChain = Promise.resolve();
 
   const nextId = (prefix: string): string => {
     sequence += 1;
@@ -300,7 +301,28 @@ export function createMemoryPrisma(): MemoryPrisma {
     __evalCaseResults: evalCaseResults,
     __replayCaseResults: replayCaseResults,
     __replyExamples: replyExamples,
-    $queryRaw: async () => [{ extname: 'vector' }],
+    $transaction: async (arg: unknown) => {
+      const run = transactionChain.then(async () => {
+        if (typeof arg === 'function') {
+          return (arg as (tx: typeof db) => Promise<unknown>)(db);
+        }
+        return Promise.all(arg as Promise<unknown>[]);
+      });
+      transactionChain = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    },
+    $queryRaw: async (strings?: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings ? strings.join(' ') : '';
+      if (sql.includes('FOR UPDATE')) {
+        const conversationId = typeof values[0] === 'string' ? values[0] : null;
+        const conversation = conversations.find((row) => row.id === conversationId);
+        return conversation ? [{ id: conversation.id, status: conversation.status }] : [];
+      }
+      return [{ extname: 'vector' }];
+    },
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join(' ');
       if (sql.includes('KbChunk') && sql.includes('embedding')) {

@@ -11,7 +11,11 @@ import {
   UpdateConversationStatusResponseSchema,
 } from '@resolveai/shared';
 import type { PrismaClient } from '../generated/prisma/client.js';
-import { loadConversationForUser, type AuthedUser } from '../lib/conversations.js';
+import {
+  loadConversationForUser,
+  withLockedConversation,
+  type AuthedUser,
+} from '../lib/conversations.js';
 import { AppError } from '../lib/errors.js';
 import {
   createConversationMessage,
@@ -23,7 +27,11 @@ import { markPendingDraftsStale } from '../lib/staleDrafts.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
-import { emitMessageNew, type InboxServer } from '../realtime/emit.js';
+import {
+  emitConversationUpdated,
+  emitMessageNew,
+  type InboxServer,
+} from '../realtime/emit.js';
 
 export function createConversationsRouter(
   db: PrismaClient,
@@ -200,13 +208,21 @@ export function createConversationsRouter(
           user,
         );
 
-        const updated = await db.conversation.update({
-          where: { id: conversation.id },
-          data: { status: input.status },
-        });
+        const updated = await withLockedConversation(
+          db,
+          conversation.id,
+          (tx) =>
+            tx.conversation.update({
+              where: { id: conversation.id },
+              data: { status: input.status },
+            }),
+        );
+
+        const serialized = serializeConversation(updated);
+        emitConversationUpdated(getIo?.(), serialized);
 
         const body = UpdateConversationStatusResponseSchema.parse({
-          conversation: serializeConversation(updated),
+          conversation: serialized,
         });
         res.status(200).json(body);
       } catch (error) {

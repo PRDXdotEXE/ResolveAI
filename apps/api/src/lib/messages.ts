@@ -5,7 +5,11 @@ import {
 } from '@resolveai/shared';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { InboxServer } from '../realtime/emit.js';
-import { loadConversationForUser, type AuthedUser } from './conversations.js';
+import {
+  loadConversationForUser,
+  withLockedConversation,
+  type AuthedUser,
+} from './conversations.js';
 import { AppError } from './errors.js';
 import { serializeMessage } from './serialize.js';
 import { markPendingDraftsStale } from './staleDrafts.js';
@@ -64,41 +68,49 @@ export async function persistConversationMessage(
     };
   }
 
-  const conversation = await db.conversation.findUnique({
-    where: { id: conversationId },
-  });
-  if (!conversation) {
-    throw new AppError(404, 'NOT_FOUND', 'Conversation not found');
-  }
-  if (user.role === 'CUSTOMER' && conversation.status === 'RESOLVED') {
-    throw new AppError(
-      409,
-      'CONFLICT',
-      'This conversation is resolved and cannot accept new customer messages',
-    );
-  }
-
   try {
-    const message = await db.message.create({
-      data: {
-        conversationId,
-        senderId: user.id,
-        body: input.body,
-        clientMessageId: input.clientMessageId,
+    const createdMessage = await withLockedConversation(
+      db,
+      conversationId,
+      async (tx) => {
+        const conversation = await tx.conversation.findUnique({
+          where: { id: conversationId },
+        });
+        if (!conversation) {
+          throw new AppError(404, 'NOT_FOUND', 'Conversation not found');
+        }
+        if (user.role === 'CUSTOMER' && conversation.status === 'RESOLVED') {
+          throw new AppError(
+            409,
+            'CONFLICT',
+            'This conversation is resolved and cannot accept new customer messages',
+          );
+        }
+
+        const message = await tx.message.create({
+          data: {
+            conversationId,
+            senderId: user.id,
+            body: input.body,
+            clientMessageId: input.clientMessageId,
+          },
+        });
+
+        await tx.conversation.update({
+          where: { id: conversationId },
+          data: { updatedAt: new Date() },
+        });
+
+        if (user.role === 'CUSTOMER') {
+          await markPendingDraftsStale(tx, conversationId, io);
+        }
+
+        return message;
       },
-    });
-
-    await db.conversation.update({
-      where: { id: conversationId },
-      data: { updatedAt: new Date() },
-    });
-
-    if (user.role === 'CUSTOMER') {
-      await markPendingDraftsStale(db, conversationId, io);
-    }
+    );
 
     return {
-      message: serializeMessage(message),
+      message: serializeMessage(createdMessage),
       created: true,
       senderRole: user.role,
     };
