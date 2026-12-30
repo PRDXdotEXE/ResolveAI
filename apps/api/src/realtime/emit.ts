@@ -2,6 +2,8 @@ import type { Server } from 'socket.io';
 import type {
   AiDraft,
   ClientToServerEvents,
+  Conversation,
+  ConversationUpdatedEvent,
   DraftReadyEvent,
   DraftStaleEvent,
   Message,
@@ -60,6 +62,18 @@ export function emitDraftReady(io: InboxServer | undefined, draft: AiDraft): voi
   }
   const payload: DraftReadyEvent = { draft };
   io.to(AGENTS_ROOM).emit('draft:ready', payload);
+}
+
+export function emitConversationUpdated(
+  io: InboxServer | undefined,
+  conversation: Conversation,
+): void {
+  if (!io) {
+    return;
+  }
+  const payload: ConversationUpdatedEvent = { conversation };
+  io.to(conversationRoom(conversation.id)).emit('conversation:updated', payload);
+  io.to(AGENTS_ROOM).emit('conversation:updated', payload);
 }
 
 export function emitDraftStale(

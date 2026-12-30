@@ -70,7 +70,7 @@ describe('Gemini provider', () => {
     const { llm } = createGeminiProviders({
       apiKey: 'test-key',
       fetchImpl,
-      timeoutMs: 2_000,
+      timeoutMs: 5_000,
     });
 
     const result = await llm.generateDraft('prompt');

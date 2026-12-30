@@ -22,6 +22,7 @@ import { MessageThread } from '@/components/MessageThread';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
+import { listAllConversations } from '@/lib/list-all';
 import { stripCitationIds } from '@/lib/citation-text';
 import { userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
@@ -92,7 +93,6 @@ function AgentInboxPage() {
   const [filter, setFilter] = useState<InboxFilter>(queue === 'inbox' ? 'OPEN' : 'ALL');
   const [query, setQuery] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [drafts, setDrafts] = useState<AiDraft[]>([]);
@@ -184,7 +184,7 @@ function AgentInboxPage() {
   );
 
   const loadConversations = useCallback(
-    async (cursor?: string, nextFilter: InboxStatusFilter = filter) => {
+    async (_cursor?: string, nextFilter: InboxStatusFilter = filter) => {
       if (!token || !user) {
         return;
       }
@@ -192,32 +192,19 @@ function AgentInboxPage() {
       setLoadingList(true);
       setListError(null);
       try {
-        const serverStatus =
-          queue === 'assigned' || queue === 'unassigned' || nextFilter === 'ALL'
-            ? undefined
-            : nextFilter;
-        const page = await api.conversations.list(token, {
-          cursor,
-          limit: 20,
-          status: serverStatus,
+        const page = await listAllConversations(token);
+        setConversations(page.conversations);
+        setSelectedId((current) => {
+          if (current) {
+            return current;
+          }
+          const first = page.conversations.find(
+            (conversation) =>
+              matchesInboxQueue(conversation, queue, user.id) &&
+              matchesStatusFilter(conversation, nextFilter),
+          );
+          return first?.id ?? null;
         });
-        setConversations((current) =>
-          cursor ? [...current, ...page.conversations] : page.conversations,
-        );
-        setNextCursor(page.nextCursor);
-        if (!cursor) {
-          setSelectedId((current) => {
-            if (current) {
-              return current;
-            }
-            const first = page.conversations.find(
-              (conversation) =>
-                matchesInboxQueue(conversation, queue, user.id) &&
-                matchesStatusFilter(conversation, nextFilter),
-            );
-            return first?.id ?? null;
-          });
-        }
         void loadPreviews(page.conversations);
       } catch (caught) {
         setListError(userFacingError(caught));
@@ -324,14 +311,23 @@ function AgentInboxPage() {
         setEditingDraftId(null);
       }
     };
+    const onConversationUpdated = ({
+      conversation,
+    }: {
+      conversation: Conversation;
+    }) => {
+      setConversations((current) => upsertConversation(current, conversation));
+    };
 
     socket.on('message:new', onQueueMessage);
     socket.on('draft:ready', onDraftReady);
     socket.on('draft:stale', onDraftStale);
+    socket.on('conversation:updated', onConversationUpdated);
     return () => {
       socket.off('message:new', onQueueMessage);
       socket.off('draft:ready', onDraftReady);
       socket.off('draft:stale', onDraftStale);
+      socket.off('conversation:updated', onConversationUpdated);
     };
   }, [loadConversations, selectedId, socket, token, user]);
 
@@ -779,15 +775,6 @@ function AgentInboxPage() {
               );
             })
           )}
-          {nextCursor ? (
-            <button
-              type="button"
-              onClick={() => void loadConversations(nextCursor)}
-              className="m-3 h-10 w-[calc(100%-1.5rem)] rounded-md border border-[var(--border)] bg-white text-sm font-medium"
-            >
-              Load more
-            </button>
-          ) : null}
         </div>
       </aside>
 

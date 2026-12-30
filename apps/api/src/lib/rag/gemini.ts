@@ -127,7 +127,7 @@ async function geminiRequest(input: {
       }
 
       if (isTransientStatus(response.status) && attempt < MAX_RETRIES) {
-        await delay(150 * 2 ** attempt);
+        await delay(retryDelayMs(response, attempt));
         continue;
       }
 
@@ -222,6 +222,15 @@ function isTransientStatus(status: number): boolean {
 function readTimeout(): number {
   const parsed = Number(process.env.AI_TIMEOUT_MS ?? 15_000);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 15_000;
+}
+
+function retryDelayMs(response: Response, attempt: number): number {
+  const retryAfter = response.headers.get('retry-after');
+  const retryAfterSeconds = retryAfter ? Number(retryAfter) : Number.NaN;
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return Math.min(retryAfterSeconds * 1000, 8_000);
+  }
+  return 1_000 * 2 ** attempt;
 }
 
 function delay(ms: number): Promise<void> {

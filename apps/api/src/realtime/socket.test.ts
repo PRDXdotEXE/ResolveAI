@@ -137,6 +137,30 @@ describe('Socket.IO inbox', () => {
     expect(customerEvent.message.body).toBe('I can help with that');
   });
 
+  it('broadcasts conversation:updated when an agent resolves a thread', async () => {
+    const customer = await registerCustomer('casey@example.com');
+    const agent = await createAgentAndLogin();
+    const conversation = await createConversation(customer.token, 'Need help');
+    const customerSocket = await connectAuthed(customer.token);
+    const agentSocket = await connectAuthed(agent.token);
+    await emitAck(customerSocket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+
+    const customerUpdated = waitForEvent(customerSocket, 'conversation:updated');
+    const agentUpdated = waitForEvent(agentSocket, 'conversation:updated');
+    const resolved = await request(realtime.app)
+      .patch(`/api/conversations/${conversation.id}/status`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({ status: 'RESOLVED' });
+    expect(resolved.status).toBe(200);
+
+    const customerEvent = await customerUpdated;
+    const agentEvent = await agentUpdated;
+    expect(customerEvent.conversation.status).toBe('RESOLVED');
+    expect(agentEvent.conversation.id).toBe(conversation.id);
+  });
+
   it('returns the existing message when message:send repeats a clientMessageId', async () => {
     const customer = await registerCustomer('casey@example.com');
     const conversation = await createConversation(customer.token, 'Need help');

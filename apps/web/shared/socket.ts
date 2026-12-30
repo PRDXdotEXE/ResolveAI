@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AiDraftSchema,
+  ConversationSchema,
   CreateMessageRequestSchema,
   MessageSchema,
 } from './schemas';
@@ -25,6 +26,7 @@ export const SOCKET_EVENTS = {
   messagesRead: 'messages:read',
   messagesReadReceipt: 'messages:read_receipt',
   conversationSync: 'conversation:sync',
+  conversationUpdated: 'conversation:updated',
   draftReady: 'draft:ready',
   draftStale: 'draft:stale',
 } as const;
@@ -119,6 +121,13 @@ export const DraftStaleEventSchema = z.object({
 });
 export type DraftStaleEvent = z.infer<typeof DraftStaleEventSchema>;
 
+export const ConversationUpdatedEventSchema = z.object({
+  conversation: ConversationSchema,
+});
+export type ConversationUpdatedEvent = z.infer<
+  typeof ConversationUpdatedEventSchema
+>;
+
 export const MessagesReadAckSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), receipt: MessagesReadReceiptSchema }),
   z.object({ ok: z.literal(false), error: SocketErrorSchema }),
@@ -159,4 +168,5 @@ export interface ServerToClientEvents {
   'messages:read_receipt': (payload: MessagesReadReceipt) => void;
   'draft:ready': (payload: DraftReadyEvent) => void;
   'draft:stale': (payload: DraftStaleEvent) => void;
+  'conversation:updated': (payload: ConversationUpdatedEvent) => void;
 }
