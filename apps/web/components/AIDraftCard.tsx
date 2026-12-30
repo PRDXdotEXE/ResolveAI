@@ -118,6 +118,26 @@ export function AIDraftCard({
             </div>
           ) : null}
 
+          {draft.learnedFrom && draft.learnedFrom.length > 0 ? (
+            <div className="mt-3 rounded-lg border border-[var(--ai-border)] bg-white p-2.5">
+              <p className="text-xs font-semibold text-[var(--text)]">
+                Learned from {draft.learnedFrom.length} past{' '}
+                {draft.learnedFrom.length === 1 ? 'reply' : 'replies'}
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {draft.learnedFrom.map((example) => (
+                  <li
+                    key={example.id}
+                    className="text-xs leading-5 text-[var(--text-secondary)]"
+                  >
+                    {example.outcome === 'EDITED' ? 'Edited' : 'Approved'}:{' '}
+                    {example.questionSnippet}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {draft.needsHuman || draft.refusalReason ? (
             <div className="mt-3 flex gap-2 rounded-lg border border-[#FDE68A] bg-[var(--warning-bg)] p-2.5 text-sm text-[#92400E]">
               <AlertTriangle

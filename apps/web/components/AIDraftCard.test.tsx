@@ -112,4 +112,33 @@ describe('AIDraftCard', () => {
     expect(onReject).toHaveBeenCalledTimes(1);
     expect(onReject).toHaveBeenCalledWith('Wrong tone');
   });
+
+  it('shows which past replies informed the draft', () => {
+    render(
+      <AIDraftCard
+        draft={{
+          ...draft,
+          learnedFrom: [
+            {
+              id: 'ex1',
+              questionSnippet: 'Can I get a refund with my receipt?',
+              outcome: 'EDITED',
+            },
+          ],
+        }}
+        generating={false}
+        acting={false}
+        error={null}
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={() => undefined}
+        onReject={() => undefined}
+      />,
+    );
+
+    expect(screen.getByText('Learned from 1 past reply')).toBeVisible();
+    expect(
+      screen.getByText('Edited: Can I get a refund with my receipt?'),
+    ).toBeVisible();
+  });
 });
