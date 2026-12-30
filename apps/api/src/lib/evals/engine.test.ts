@@ -136,7 +136,7 @@ describe('eval engine', () => {
         }
         draftCalls += 1;
         if (draftCalls === 1) {
-          throw new Error('transient gemini failure');
+          throw new Error('Gemini request failed with status 429');
         }
         return {
           draftReply: 'Refunds are available within 14 days with a receipt.',
@@ -158,8 +158,14 @@ describe('eval engine', () => {
 
     expect(run.status).toBe('COMPLETED');
     expect(run.results).toHaveLength(2);
-    expect(run.results.some((result) => result.error)).toBe(true);
-    expect(run.results.some((result) => !result.error)).toBe(true);
+    expect(run.results.some((result) => result.outcome === 'ERRORED')).toBe(true);
+    expect(run.results.some((result) => result.outcome !== 'ERRORED')).toBe(true);
+    expect(run.erroredCases).toBe(1);
+    expect(run.scoredCases).toBe(1);
+    expect(run.results.find((result) => result.outcome === 'ERRORED')?.errorKind).toBe(
+      'RATE_LIMIT',
+    );
+    expect(run.citationAccuracy).toBe(1);
   });
 });
 

@@ -57,3 +57,56 @@ jobs:
 
       - name: End-to-end tests
         run: pnpm test:e2e
+
+  eval:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: resolveai
+          POSTGRES_PASSWORD: resolveai
+          POSTGRES_DB: resolveai
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U resolveai -d resolveai"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://resolveai:resolveai@localhost:5432/resolveai?schema=public
+      JWT_SECRET: ci-eval-jwt-secret-not-for-production
+      LEARNING_ENABLED: 'false'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.4 --activate
+          pnpm --version
+
+      - name: Install
+        run: pnpm install
+
+      - name: Enable pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          PGPASSWORD=resolveai psql -h localhost -U resolveai -d resolveai -c 'CREATE EXTENSION IF NOT EXISTS vector;'
+
+      - name: Migrate and seed
+        run: |
+          pnpm --filter @resolveai/shared build
+          pnpm db:deploy
+          pnpm db:seed
+
+      - name: Deterministic eval gate
+        run: pnpm eval:ci

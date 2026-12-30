@@ -52,7 +52,7 @@ export function evalSeries(runs: EvalRunSummary[]): EvalPoint[] {
       p95LatencyMs: run.p95LatencyMs,
       estimatedCostUsd: run.estimatedCostUsd,
       passed: run.passedCases,
-      failed: Math.max(0, run.totalCases - run.passedCases),
+      failed: Math.max(0, (run.scoredCases ?? run.totalCases) - run.passedCases),
       status: run.status,
     }));
 }

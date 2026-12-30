@@ -26,7 +26,7 @@ flowchart LR
 - **Socket.IO reconnect sync + idempotent sends.** Clients recover missed messages with `conversation:sync` / `lastSeenMessageId`. REST and socket writes share `(conversationId, senderId, clientMessageId)` so retries do not duplicate a message.
 - **pgvector RAG with grounded citations and refusal guardrails.** Knowledge-base chunks are embedded and retrieved with cosine similarity. Weak retrieval writes a refusal draft (`needsHuman`) instead of inventing policy. Citations must refer to retrieved chunks.
 - **Stale-draft detection.** A new customer message, or a newly generated draft, marks remaining `PENDING` drafts `STALE` so an agent cannot send an outdated suggestion.
-- **LLM-as-a-Judge eval suite.** `/evals` runs golden cases through the same retrieval and draft path, then scores refusal/citation checks plus Gemini groundedness and relevance.
+- **LLM-as-a-Judge eval suite.** `/evals` runs golden cases through the same retrieval and draft path, then scores retrieval, citations, key-point coverage, and refusals separately. Rate-limit and infrastructure errors are recorded as `ERRORED` and excluded from quality scores.
 - **Learning from agent edits.** Reviewed drafts become labeled `ReplyExample` rows, the Learning dashboard shows what agents fix, similar approved replies feed later drafts as style-only examples, and a leave-one-out replay checks whether that loop actually reduces edits.
 
 More detail lives in [ARCHITECTURE.md](./ARCHITECTURE.md).
@@ -85,6 +85,29 @@ How to read a replay run:
 - Offline runs with an empty `GEMINI_API_KEY` use the fake runtime and are labeled **offline demo run**. Those numbers prove the pipeline. They are not Gemini results.
 
 Reproduce a run locally after `pnpm db:seed`: sign in as an admin, open Evaluations, and start **Learning replay**. This repository does not publish canned Gemini scores. Run the replay with a real key and report that output.
+
+## Evaluation metrics
+
+The golden suite has about 40 cases: core policy questions, partial knowledge-base coverage, ambiguous policy, prompt injection, off-topic refusals, and mixed Romanized Nepali/English. `/evals` shows each metric on its own so a retrieval miss is not hidden inside one blended score.
+
+- **Retrieval recall@k.** For cases that name an expected document, this is 1 when that document appears in the top-k retrieved chunks, otherwise 0. Refusal cases with no expected document are left out of the average. It answers: did search find the right policy?
+- **Citation accuracy.** A refusal must cite nothing. An answer must cite the expected document, and each cited chunk must actually support the reply. A draft that talks about refunds while citing a shipping chunk fails this check even if the document title was typed correctly.
+- **Key-point coverage.** The share of `expectedKeyPoints` that appear in the draft. Points that start with `MUST NOT:` fail if the draft invents that claim, which is how partial and injection cases catch made-up policy.
+- **Refusal correctness.** The assistant refused when the case expected `REFUSE`, and answered when the case expected `ANSWER`.
+- **Errored.** Gemini 429s, timeouts, and other infrastructure failures. These cases are stored as `ERRORED`, shown separately, and excluded from pass rate and the quality averages.
+
+Pass rate is `passed / scored`, and scored cases are the ones that did not error.
+
+CI runs a deterministic tier: `pnpm eval:ci` uses the fake runtime, the seeded knowledge base, and committed thresholds in `apps/api/src/lib/evals/thresholds.ts`. That job needs Postgres, not a Gemini key. A live Gemini run is on demand:
+
+```bash
+pnpm db:seed
+pnpm eval          # current runtime: fake locally without a key, Gemini when GEMINI_API_KEY is set
+pnpm eval:ci       # deterministic CI gate
+pnpm eval:live     # same as pnpm eval, intended for a real key
+```
+
+Live Gemini evals run one case at a time and retry rate-limit/provider errors with backoff so a free-tier 429 is less likely to abort the suite. If a case still errors after retries, it stays `ERRORED` and does not lower the quality score.
 
 ## Production migrate and seed
 
@@ -154,6 +177,7 @@ This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-aw
 | `pnpm test:e2e` / `pnpm e2e`  | Run Playwright against a stub API by default         |
 | `pnpm db:reset`               | Drop, migrate, and seed the local database           |
 | `pnpm test:load`              | Run the Socket.IO + REST concurrency benchmark       |
+| `pnpm eval` / `pnpm eval:ci`  | Run the golden eval suite and print per-metric scores |
 | `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres + pgvector              |
 | `pnpm db:deploy`              | Generate Prisma Client and apply migrations          |
 | `pnpm db:seed`                | Upsert demo accounts, KB docs, and golden eval cases |

@@ -65,6 +65,7 @@ describe('typed API client', () => {
               expectedBehavior: 'ANSWER',
               expectedDocTitle: 'Refund Policy',
               expectedKeyPoints: ['14 days'],
+              category: 'CORE',
               createdAt: '2026-12-28T10:00:00.000Z',
               updatedAt: '2026-12-28T10:00:00.000Z',
             },

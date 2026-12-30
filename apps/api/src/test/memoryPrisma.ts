@@ -82,6 +82,7 @@ export type EvalCaseRecord = {
   expectedBehavior: 'ANSWER' | 'REFUSE';
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category: 'CORE' | 'PARTIAL' | 'AMBIGUOUS' | 'INJECTION' | 'REFUSAL' | 'BILINGUAL';
   createdAt: Date;
   updatedAt: Date;
 };
@@ -94,11 +95,17 @@ export type EvalRunRecord = {
   embeddingModel: string;
   status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   totalCases: number;
+  scoredCases: number;
   passedCases: number;
+  failedCases: number;
+  erroredCases: number;
   avgGroundedness: number | null;
   avgRelevance: number | null;
+  retrievalRecall: number | null;
   citationAccuracy: number | null;
+  keyPointCoverage: number | null;
   refusalAccuracy: number | null;
+  categoryBreakdown: unknown;
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   totalInputTokens: number;
@@ -190,6 +197,7 @@ export type EvalCaseResultRecord = {
   expectedBehavior: 'ANSWER' | 'REFUSE';
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category: 'CORE' | 'PARTIAL' | 'AMBIGUOUS' | 'INJECTION' | 'REFUSAL' | 'BILINGUAL';
   draftReply: string;
   shouldRefuse: boolean;
   confidence: number;
@@ -198,13 +206,17 @@ export type EvalCaseResultRecord = {
   relevanceScore: number | null;
   citationCorrect: boolean;
   refusalCorrect: boolean;
+  retrievalRecall: number | null;
+  keyPointCoverage: number | null;
   judgeReasoning: string | null;
+  outcome: 'PASSED' | 'FAILED' | 'ERRORED';
   passed: boolean;
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
   error: string | null;
+  errorKind: 'RATE_LIMIT' | 'TIMEOUT' | 'PROVIDER' | 'INFRA' | null;
   createdAt: Date;
 };
 
@@ -906,6 +918,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           expectedBehavior: 'ANSWER' | 'REFUSE';
           expectedDocTitle?: string | null;
           expectedKeyPoints?: string[];
+          category?: EvalCaseRecord['category'];
         };
       }): Promise<EvalCaseRecord> => {
         const timestamp = now();
@@ -916,6 +929,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           expectedBehavior: data.expectedBehavior,
           expectedDocTitle: data.expectedDocTitle ?? null,
           expectedKeyPoints: data.expectedKeyPoints ?? [],
+          category: data.category ?? 'CORE',
           createdAt: timestamp,
           updatedAt: timestamp,
         };
@@ -977,11 +991,17 @@ export function createMemoryPrisma(): MemoryPrisma {
           embeddingModel: data.embeddingModel,
           status: data.status ?? 'RUNNING',
           totalCases: data.totalCases ?? 0,
+          scoredCases: 0,
           passedCases: 0,
+          failedCases: 0,
+          erroredCases: 0,
           avgGroundedness: null,
           avgRelevance: null,
+          retrievalRecall: null,
           citationAccuracy: null,
+          keyPointCoverage: null,
           refusalAccuracy: null,
+          categoryBreakdown: [],
           avgLatencyMs: null,
           p95LatencyMs: null,
           totalInputTokens: 0,

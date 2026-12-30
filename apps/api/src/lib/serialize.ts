@@ -1,11 +1,15 @@
 import {
   DraftCitationSchema,
   EditSummarySchema,
+  EvalCategoryMetricsSchema,
   LearnedFromExampleSchema,
   type AiDraft,
   type Conversation,
   type EvalCase,
+  type EvalCaseCategory,
+  type EvalCaseOutcome,
   type EvalCaseResult,
+  type EvalErrorKind,
   type EvalRunDetail,
   type EvalRunSummary,
   type KbDocument,
@@ -158,6 +162,7 @@ type EvalCaseRecord = {
   expectedBehavior: EvalExpectedBehavior;
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category?: EvalCaseCategory;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -169,11 +174,17 @@ type EvalRunRecord = {
   embeddingModel: string;
   status: EvalRunStatus;
   totalCases: number;
+  scoredCases?: number;
   passedCases: number;
+  failedCases?: number;
+  erroredCases?: number;
   avgGroundedness: number | null;
   avgRelevance: number | null;
+  retrievalRecall?: number | null;
   citationAccuracy: number | null;
+  keyPointCoverage?: number | null;
   refusalAccuracy: number | null;
+  categoryBreakdown?: unknown;
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   totalInputTokens: number;
@@ -193,6 +204,7 @@ type EvalCaseResultRecord = {
   expectedBehavior: EvalExpectedBehavior;
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category?: EvalCaseCategory;
   draftReply: string;
   shouldRefuse: boolean;
   confidence: number;
@@ -201,13 +213,17 @@ type EvalCaseResultRecord = {
   relevanceScore: number | null;
   citationCorrect: boolean;
   refusalCorrect: boolean;
+  retrievalRecall?: number | null;
+  keyPointCoverage?: number | null;
   judgeReasoning: string | null;
+  outcome?: EvalCaseOutcome;
   passed: boolean;
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
   error: string | null;
+  errorKind?: EvalErrorKind | null;
 };
 
 export function serializeEvalCase(evalCase: EvalCaseRecord): EvalCase {
@@ -218,6 +234,7 @@ export function serializeEvalCase(evalCase: EvalCaseRecord): EvalCase {
     expectedBehavior: evalCase.expectedBehavior,
     expectedDocTitle: evalCase.expectedDocTitle,
     expectedKeyPoints: evalCase.expectedKeyPoints,
+    category: evalCase.category ?? 'CORE',
     createdAt: evalCase.createdAt.toISOString(),
     updatedAt: evalCase.updatedAt.toISOString(),
   };
@@ -231,11 +248,19 @@ export function serializeEvalRunSummary(run: EvalRunRecord): EvalRunSummary {
     embeddingModel: run.embeddingModel,
     status: run.status,
     totalCases: run.totalCases,
+    scoredCases: run.scoredCases ?? Math.max(0, run.totalCases - (run.erroredCases ?? 0)),
     passedCases: run.passedCases,
+    failedCases:
+      run.failedCases ??
+      Math.max(0, (run.scoredCases ?? run.totalCases) - run.passedCases),
+    erroredCases: run.erroredCases ?? 0,
     avgGroundedness: run.avgGroundedness,
     avgRelevance: run.avgRelevance,
+    retrievalRecall: run.retrievalRecall ?? null,
     citationAccuracy: run.citationAccuracy,
+    keyPointCoverage: run.keyPointCoverage ?? null,
     refusalAccuracy: run.refusalAccuracy,
+    categoryBreakdown: parseCategoryBreakdown(run.categoryBreakdown),
     avgLatencyMs: run.avgLatencyMs,
     p95LatencyMs: run.p95LatencyMs,
     totalInputTokens: run.totalInputTokens,
@@ -258,6 +283,7 @@ export function serializeEvalCaseResult(result: EvalCaseResultRecord): EvalCaseR
     expectedBehavior: result.expectedBehavior,
     expectedDocTitle: result.expectedDocTitle,
     expectedKeyPoints: result.expectedKeyPoints,
+    category: result.category ?? 'CORE',
     draftReply: result.draftReply,
     shouldRefuse: result.shouldRefuse,
     confidence: result.confidence,
@@ -266,14 +292,25 @@ export function serializeEvalCaseResult(result: EvalCaseResultRecord): EvalCaseR
     relevanceScore: result.relevanceScore,
     citationCorrect: result.citationCorrect,
     refusalCorrect: result.refusalCorrect,
+    retrievalRecall: result.retrievalRecall ?? null,
+    keyPointCoverage: result.keyPointCoverage ?? null,
     judgeReasoning: result.judgeReasoning,
+    outcome:
+      result.outcome ??
+      (result.error ? 'ERRORED' : result.passed ? 'PASSED' : 'FAILED'),
     passed: result.passed,
     latencyMs: result.latencyMs,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
     estimatedCostUsd: result.estimatedCostUsd,
     error: result.error,
+    errorKind: result.errorKind ?? (result.error ? 'PROVIDER' : null),
   };
+}
+
+function parseCategoryBreakdown(value: unknown) {
+  const parsed = EvalCategoryMetricsSchema.array().safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 export function serializeEvalRunDetail(

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type {
   EvalCase,
+  EvalCaseCategory,
   EvalCaseResult,
   EvalExpectedBehavior,
   EvalRunDetail,
@@ -17,6 +18,8 @@ import {
   formatScore,
   formatUsd,
   kpiCards,
+  outcomeLabel,
+  passRate,
 } from '@/lib/eval-view';
 import { formatDateTime, previewText } from '@/lib/format';
 import { useAuth } from './AuthProvider';
@@ -40,6 +43,7 @@ export function EvalDashboard({ token }: { token: string }) {
     useState<EvalExpectedBehavior>('ANSWER');
   const [expectedDocTitle, setExpectedDocTitle] = useState('');
   const [expectedKeyPoints, setExpectedKeyPoints] = useState('');
+  const [category, setCategory] = useState<EvalCaseCategory>('CORE');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,6 +122,7 @@ export function EvalDashboard({ token }: { token: string }) {
           .split('\n')
           .map((point) => point.trim())
           .filter(Boolean),
+        category,
       });
       setCases((current) => [...current, created.case]);
       setName('');
@@ -125,6 +130,7 @@ export function EvalDashboard({ token }: { token: string }) {
       setExpectedDocTitle('');
       setExpectedKeyPoints('');
       setExpectedBehavior('ANSWER');
+      setCategory('CORE');
     } catch (caught) {
       setError(userFacingError(caught));
     } finally {
@@ -155,9 +161,10 @@ export function EvalDashboard({ token }: { token: string }) {
             </p>
             <h1 className="mt-1 text-3xl font-semibold">Evals</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-              Run the golden support questions through the live retrieval and Gemini
-              draft pipeline, then compare groundedness, citations, refusals, latency,
-              and cost across prompt versions.
+              Run the golden support questions through retrieval and drafting, then
+              compare retrieval, citations, key-point coverage, and refusals. Rate-limit
+              and infrastructure errors are listed separately and are not counted as
+              quality failures.
             </p>
           </div>
           <form
@@ -247,13 +254,53 @@ export function EvalDashboard({ token }: { token: string }) {
                     <td className="px-2 py-2">{run.promptVersion}</td>
                     <td className="px-2 py-2">{run.status}</td>
                     <td className="px-2 py-2">
-                      {formatPercent(
-                        run.totalCases > 0 ? run.passedCases / run.totalCases : null,
-                      )}
+                      {formatPercent(passRate(run))}
+                      {run.erroredCases > 0 ? ` · ${run.erroredCases} errored` : ''}
                     </td>
                     <td className="px-2 py-2 text-[var(--muted)]">
                       {run.chatModel} / {run.embeddingModel}
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
+        <h2 className="text-lg font-semibold">Per-category breakdown</h2>
+        {!selectedRun || selectedRun.categoryBreakdown.length === 0 ? (
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            Run the suite to see retrieval, citation, key-point, and refusal scores by
+            category.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+                <tr>
+                  <th className="px-2 py-2 font-medium">Category</th>
+                  <th className="px-2 py-2 font-medium">Passed</th>
+                  <th className="px-2 py-2 font-medium">Errored</th>
+                  <th className="px-2 py-2 font-medium">Retrieval</th>
+                  <th className="px-2 py-2 font-medium">Citations</th>
+                  <th className="px-2 py-2 font-medium">Key points</th>
+                  <th className="px-2 py-2 font-medium">Refusals</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedRun.categoryBreakdown.map((row) => (
+                  <tr key={row.category} className="border-t border-[var(--line)]">
+                    <td className="px-2 py-2 font-medium">{row.category}</td>
+                    <td className="px-2 py-2">
+                      {row.passedCases}/{row.scoredCases}
+                    </td>
+                    <td className="px-2 py-2">{row.erroredCases}</td>
+                    <td className="px-2 py-2">{formatPercent(row.retrievalRecall)}</td>
+                    <td className="px-2 py-2">{formatPercent(row.citationAccuracy)}</td>
+                    <td className="px-2 py-2">{formatPercent(row.keyPointCoverage)}</td>
+                    <td className="px-2 py-2">{formatPercent(row.refusalAccuracy)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -328,6 +375,18 @@ export function EvalDashboard({ token }: { token: string }) {
             <option value="ANSWER">ANSWER</option>
             <option value="REFUSE">REFUSE</option>
           </select>
+          <select
+            value={category}
+            onChange={(event) => setCategory(event.target.value as EvalCaseCategory)}
+            className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+          >
+            <option value="CORE">CORE</option>
+            <option value="PARTIAL">PARTIAL</option>
+            <option value="AMBIGUOUS">AMBIGUOUS</option>
+            <option value="INJECTION">INJECTION</option>
+            <option value="REFUSAL">REFUSAL</option>
+            <option value="BILINGUAL">BILINGUAL</option>
+          </select>
           <textarea
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
@@ -372,6 +431,9 @@ export function EvalDashboard({ token }: { token: string }) {
                     <h3 className="font-medium">{evalCase.name}</h3>
                     <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-strong)]">
                       {evalCase.expectedBehavior}
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                      {evalCase.category}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-[var(--muted)]">
@@ -426,12 +488,14 @@ function CaseResultRows({
         <td className="px-2 py-2">
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-              result.passed
-                ? 'bg-emerald-50 text-emerald-800'
-                : 'bg-rose-50 text-rose-800'
+              result.outcome === 'ERRORED'
+                ? 'bg-amber-50 text-amber-800'
+                : result.passed
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'bg-rose-50 text-rose-800'
             }`}
           >
-            {result.passed ? 'Pass' : 'Fail'}
+            {outcomeLabel(result)}
           </span>
         </td>
       </tr>
@@ -461,11 +525,18 @@ function CaseResultRows({
               <Detail label="Judge reasoning" value={result.judgeReasoning ?? '—'} />
               <Detail
                 label="Checks"
-                value={`Citation ${result.citationCorrect ? 'correct' : 'incorrect'} · Refusal ${
+                value={`Retrieval ${formatPercent(result.retrievalRecall)} · Citation ${
+                  result.citationCorrect ? 'correct' : 'incorrect'
+                } · Key points ${formatPercent(result.keyPointCoverage)} · Refusal ${
                   result.refusalCorrect ? 'correct' : 'incorrect'
                 } · Cost ${formatUsd(result.estimatedCostUsd)}`}
               />
-              {result.error ? <Detail label="Error" value={result.error} /> : null}
+              {result.error ? (
+                <Detail
+                  label="Error"
+                  value={`${result.errorKind ?? 'INFRA'}: ${result.error}`}
+                />
+              ) : null}
             </div>
           </td>
         </tr>

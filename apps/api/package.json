@@ -14,7 +14,10 @@
     "prisma:migrate": "prisma migrate dev",
     "db:deploy": "prisma generate && prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "test:load": "tsx src/load/cli.ts"
+    "test:load": "tsx src/load/cli.ts",
+    "eval": "tsx src/evals/cli.ts",
+    "eval:ci": "tsx src/evals/cli.ts --ci",
+    "eval:live": "tsx src/evals/cli.ts --live"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

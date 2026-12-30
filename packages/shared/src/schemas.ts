@@ -347,11 +347,46 @@ export type ApiError = z.infer<typeof ApiErrorSchema>;
 export const EvalExpectedBehaviorSchema = z.enum(['ANSWER', 'REFUSE']);
 export type EvalExpectedBehavior = z.infer<typeof EvalExpectedBehaviorSchema>;
 
+export const EvalCaseCategorySchema = z.enum([
+  'CORE',
+  'PARTIAL',
+  'AMBIGUOUS',
+  'INJECTION',
+  'REFUSAL',
+  'BILINGUAL',
+]);
+export type EvalCaseCategory = z.infer<typeof EvalCaseCategorySchema>;
+
+export const EvalCaseOutcomeSchema = z.enum(['PASSED', 'FAILED', 'ERRORED']);
+export type EvalCaseOutcome = z.infer<typeof EvalCaseOutcomeSchema>;
+
+export const EvalErrorKindSchema = z.enum([
+  'RATE_LIMIT',
+  'TIMEOUT',
+  'PROVIDER',
+  'INFRA',
+]);
+export type EvalErrorKind = z.infer<typeof EvalErrorKindSchema>;
+
 export const EvalRunStatusSchema = z.enum(['RUNNING', 'COMPLETED', 'FAILED']);
 export type EvalRunStatus = z.infer<typeof EvalRunStatusSchema>;
 
 export const EvalRunKindSchema = z.enum(['GOLDEN', 'REPLAY']);
 export type EvalRunKind = z.infer<typeof EvalRunKindSchema>;
+
+export const EvalCategoryMetricsSchema = z.object({
+  category: EvalCaseCategorySchema,
+  totalCases: z.number().int(),
+  scoredCases: z.number().int(),
+  passedCases: z.number().int(),
+  failedCases: z.number().int(),
+  erroredCases: z.number().int(),
+  retrievalRecall: z.number().nullable(),
+  citationAccuracy: z.number().nullable(),
+  keyPointCoverage: z.number().nullable(),
+  refusalAccuracy: z.number().nullable(),
+});
+export type EvalCategoryMetrics = z.infer<typeof EvalCategoryMetricsSchema>;
 
 export const EvalCaseSchema = z.object({
   id: z.string(),
@@ -360,6 +395,7 @@ export const EvalCaseSchema = z.object({
   expectedBehavior: EvalExpectedBehaviorSchema,
   expectedDocTitle: z.string().nullable(),
   expectedKeyPoints: z.array(z.string()),
+  category: EvalCaseCategorySchema,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -374,6 +410,7 @@ export const CreateEvalCaseRequestSchema = z.object({
     .array(userFacingString().trim().min(1).max(300))
     .max(20)
     .default([]),
+  category: EvalCaseCategorySchema.optional(),
 });
 export type CreateEvalCaseRequest = z.infer<typeof CreateEvalCaseRequestSchema>;
 
@@ -396,6 +433,7 @@ export const EvalCaseResultSchema = z.object({
   expectedBehavior: EvalExpectedBehaviorSchema,
   expectedDocTitle: z.string().nullable(),
   expectedKeyPoints: z.array(z.string()),
+  category: EvalCaseCategorySchema,
   draftReply: z.string(),
   shouldRefuse: z.boolean(),
   confidence: z.number(),
@@ -404,13 +442,17 @@ export const EvalCaseResultSchema = z.object({
   relevanceScore: z.number().nullable(),
   citationCorrect: z.boolean(),
   refusalCorrect: z.boolean(),
+  retrievalRecall: z.number().nullable(),
+  keyPointCoverage: z.number().nullable(),
   judgeReasoning: z.string().nullable(),
+  outcome: EvalCaseOutcomeSchema,
   passed: z.boolean(),
   latencyMs: z.number().int(),
   inputTokens: z.number().int(),
   outputTokens: z.number().int(),
   estimatedCostUsd: z.number(),
   error: z.string().nullable(),
+  errorKind: EvalErrorKindSchema.nullable(),
 });
 export type EvalCaseResult = z.infer<typeof EvalCaseResultSchema>;
 
@@ -421,11 +463,17 @@ export const EvalRunSummarySchema = z.object({
   embeddingModel: z.string(),
   status: EvalRunStatusSchema,
   totalCases: z.number().int(),
+  scoredCases: z.number().int(),
   passedCases: z.number().int(),
+  failedCases: z.number().int(),
+  erroredCases: z.number().int(),
   avgGroundedness: z.number().nullable(),
   avgRelevance: z.number().nullable(),
+  retrievalRecall: z.number().nullable(),
   citationAccuracy: z.number().nullable(),
+  keyPointCoverage: z.number().nullable(),
   refusalAccuracy: z.number().nullable(),
+  categoryBreakdown: z.array(EvalCategoryMetricsSchema),
   avgLatencyMs: z.number().nullable(),
   p95LatencyMs: z.number().nullable(),
   totalInputTokens: z.number().int(),

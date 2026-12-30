@@ -59,7 +59,7 @@ describe('AI drafts API', () => {
       .send({ title: 'Refund Policy', content: REFUND_POLICY });
 
     const conversation = await createConversation(app, customer.token, {
-      body: 'What is the weather on Mars tomorrow?',
+      body: 'Do you offer gift wrapping and a handwritten note with this order?',
       clientMessageId: 'mars-1',
     });
 
