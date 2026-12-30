@@ -484,6 +484,7 @@ export const ReplyExampleSchema = z.object({
   draftId: z.string(),
   conversationId: z.string(),
   customerMessage: z.string(),
+  originalDraft: z.string(),
   sentReply: z.string().nullable(),
   outcome: ReplyExampleOutcomeSchema,
   category: ReplyExampleCategorySchema,
@@ -496,7 +497,15 @@ export const ReplyExampleSchema = z.object({
 });
 export type ReplyExample = z.infer<typeof ReplyExampleSchema>;
 
-export const ReplyExampleListQuerySchema = PaginationQuerySchema;
+const QueryBooleanSchema = z
+  .union([z.boolean(), z.enum(['true', 'false'])])
+  .transform((value) => value === true || value === 'true');
+
+export const ReplyExampleListQuerySchema = PaginationQuerySchema.extend({
+  category: ReplyExampleCategorySchema.optional(),
+  outcome: ReplyExampleOutcomeSchema.optional(),
+  active: QueryBooleanSchema.optional(),
+});
 export type ReplyExampleListQuery = z.infer<typeof ReplyExampleListQuerySchema>;
 
 export const ReplyExampleListResponseSchema = z.object({
@@ -520,3 +529,66 @@ export const UpdateReplyExampleResponseSchema = z.object({
 export type UpdateReplyExampleResponse = z.infer<
   typeof UpdateReplyExampleResponseSchema
 >;
+
+export const LearningRangeSchema = z.enum(['7d', '30d', 'all']);
+export type LearningRange = z.infer<typeof LearningRangeSchema>;
+
+export const LearningInsightsQuerySchema = z.object({
+  range: LearningRangeSchema.default('30d'),
+});
+export type LearningInsightsQuery = z.infer<typeof LearningInsightsQuerySchema>;
+
+export const LearningOutcomeCountsSchema = z.object({
+  approved: z.number().int().min(0),
+  edited: z.number().int().min(0),
+  rejected: z.number().int().min(0),
+});
+export type LearningOutcomeCounts = z.infer<typeof LearningOutcomeCountsSchema>;
+
+export const LearningDailyBucketSchema = LearningOutcomeCountsSchema.extend({
+  date: z.string(),
+});
+export type LearningDailyBucket = z.infer<typeof LearningDailyBucketSchema>;
+
+export const LearningCategoryInsightSchema = z.object({
+  category: ReplyExampleCategorySchema,
+  count: z.number().int().min(0),
+  share: z.number().min(0).max(1),
+});
+export type LearningCategoryInsight = z.infer<typeof LearningCategoryInsightSchema>;
+
+export const LearningLessonInsightSchema = z.object({
+  lesson: z.string(),
+  count: z.number().int().min(0),
+});
+export type LearningLessonInsight = z.infer<typeof LearningLessonInsightSchema>;
+
+export const LearningRejectReasonInsightSchema = z.object({
+  reason: z.string(),
+  count: z.number().int().min(0),
+});
+export type LearningRejectReasonInsight = z.infer<
+  typeof LearningRejectReasonInsightSchema
+>;
+
+export const LearningInsightsSchema = z.object({
+  range: LearningRangeSchema,
+  total: z.number().int().min(0),
+  outcomes: LearningOutcomeCountsSchema,
+  rates: z.object({
+    approval: z.number().min(0).max(1),
+    edit: z.number().min(0).max(1),
+    reject: z.number().min(0).max(1),
+  }),
+  avgEditChangeRatio: z.number().min(0).max(1).nullable(),
+  daily: z.array(LearningDailyBucketSchema),
+  categories: z.array(LearningCategoryInsightSchema),
+  lessons: z.array(LearningLessonInsightSchema),
+  rejectReasons: z.array(LearningRejectReasonInsightSchema),
+});
+export type LearningInsights = z.infer<typeof LearningInsightsSchema>;
+
+export const LearningInsightsResponseSchema = z.object({
+  insights: LearningInsightsSchema,
+});
+export type LearningInsightsResponse = z.infer<typeof LearningInsightsResponseSchema>;

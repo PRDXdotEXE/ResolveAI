@@ -1,5 +1,7 @@
 import { Router, type Router as ExpressRouter } from 'express';
 import {
+  LearningInsightsQuerySchema,
+  LearningInsightsResponseSchema,
   ReplyExampleListQuerySchema,
   ReplyExampleListResponseSchema,
   UpdateReplyExampleRequestSchema,
@@ -7,6 +9,7 @@ import {
 } from '@resolveai/shared';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { listReplyExamples, updateReplyExample } from '../lib/learning.js';
+import { getLearningInsights } from '../lib/learningInsights.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
@@ -16,6 +19,22 @@ export function createLearningRouter(db: PrismaClient): ExpressRouter {
   const requireAuth = createRequireAuth(db);
 
   learningRouter.use(requireAuth);
+
+  learningRouter.get(
+    '/insights',
+    requireRole('AGENT', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const query = parseWithSchema(LearningInsightsQuerySchema, req.query);
+        const body = LearningInsightsResponseSchema.parse({
+          insights: await getLearningInsights(db, query.range),
+        });
+        res.status(200).json(body);
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   learningRouter.get(
     '/examples',

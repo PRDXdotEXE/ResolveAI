@@ -158,6 +158,29 @@ type Store = {
   documents: KbDocument[];
   cases: EvalCase[];
   runs: EvalRun[];
+  examples: Array<{
+    id: string;
+    draftId: string;
+    conversationId: string;
+    customerMessage: string;
+    originalDraft: string;
+    sentReply: string | null;
+    outcome: 'APPROVED' | 'EDITED' | 'REJECTED';
+    category:
+      | 'TONE'
+      | 'WRONG_FACT'
+      | 'MISSING_INFO'
+      | 'TOO_LONG'
+      | 'POLICY'
+      | 'FORMATTING'
+      | 'NONE';
+    lesson: string | null;
+    rejectReason: string | null;
+    changeRatio: number;
+    active: boolean;
+    labeledAt: string;
+    createdAt: string;
+  }>;
   seq: number;
 };
 
@@ -293,6 +316,42 @@ function createSeedStore(): Store {
       ),
     ],
     runs: [],
+    examples: [
+      {
+        id: 'seed-example-1',
+        draftId: 'seed-draft-1',
+        conversationId: 'seed-conversation-billing',
+        customerMessage: 'Hi, I was charged twice for my last invoice. Can you help?',
+        originalDraft: 'Duplicate charges cannot be refunded.',
+        sentReply: null,
+        outcome: 'REJECTED',
+        category: 'WRONG_FACT',
+        lesson: 'Compare invoice IDs before refusing a duplicate-charge claim.',
+        rejectReason: 'Wrong info',
+        changeRatio: 1,
+        active: true,
+        labeledAt: '2026-12-28T11:00:00.000Z',
+        createdAt: '2026-12-28T11:00:00.000Z',
+      },
+      {
+        id: 'seed-example-2',
+        draftId: 'seed-draft-2',
+        conversationId: 'seed-conversation-shipping',
+        customerMessage: 'How long does standard shipping take?',
+        originalDraft:
+          'Standard shipping within the continental United States takes 3 to 5 business days after the order is packed.',
+        sentReply:
+          'Standard shipping within the continental United States takes 3 to 5 business days after the order is packed.',
+        outcome: 'APPROVED',
+        category: 'NONE',
+        lesson: null,
+        rejectReason: null,
+        changeRatio: 0,
+        active: true,
+        labeledAt: '2026-12-29T11:00:00.000Z',
+        createdAt: '2026-12-29T11:00:00.000Z',
+      },
+    ],
     seq: 1,
   };
 }
@@ -869,6 +928,74 @@ app.delete('/api/kb/documents/:id', (req, res) => {
   }
   store.documents.splice(index, 1);
   res.status(204).send();
+});
+
+app.get('/api/learning/insights', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user || !requireAgent(user, res)) {
+    return;
+  }
+  const range = req.query.range === '7d' || req.query.range === 'all' ? req.query.range : '30d';
+  const examples = store.examples;
+  const approved = examples.filter((item) => item.outcome === 'APPROVED').length;
+  const edited = examples.filter((item) => item.outcome === 'EDITED').length;
+  const rejected = examples.filter((item) => item.outcome === 'REJECTED').length;
+  const total = examples.length;
+  res.status(200).json({
+    insights: {
+      range,
+      total,
+      outcomes: { approved, edited, rejected },
+      rates: {
+        approval: total === 0 ? 0 : approved / total,
+        edit: total === 0 ? 0 : edited / total,
+        reject: total === 0 ? 0 : rejected / total,
+      },
+      avgEditChangeRatio: null,
+      daily: [
+        {
+          date: '2026-12-29',
+          approved,
+          edited,
+          rejected,
+        },
+      ],
+      categories: [{ category: 'WRONG_FACT', count: 1, share: 1 }],
+      lessons: [
+        {
+          lesson: 'Compare invoice IDs before refusing a duplicate-charge claim.',
+          count: 1,
+        },
+      ],
+      rejectReasons: [{ reason: 'Wrong info', count: 1 }],
+    },
+  });
+});
+
+app.get('/api/learning/examples', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user || !requireAgent(user, res)) {
+    return;
+  }
+  res.status(200).json({ examples: store.examples, nextCursor: null });
+});
+
+app.patch('/api/learning/examples/:id', (req, res) => {
+  const user = requireUser(req, res);
+  if (!user) {
+    return;
+  }
+  if (user.role !== 'ADMIN') {
+    sendError(res, 403, 'FORBIDDEN', 'Insufficient permissions');
+    return;
+  }
+  const example = store.examples.find((item) => item.id === req.params.id);
+  if (!example) {
+    sendError(res, 404, 'NOT_FOUND', 'Reply example not found');
+    return;
+  }
+  example.active = Boolean(req.body?.active);
+  res.status(200).json({ example });
 });
 
 app.get('/api/evals/cases', (req, res) => {

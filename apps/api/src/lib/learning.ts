@@ -23,6 +23,7 @@ type ReplyExampleRecord = {
   draftId: string;
   conversationId: string;
   customerMessage: string;
+  originalDraft: string;
   sentReply: string | null;
   outcome: ReplyExampleOutcome;
   category: ReplyExampleCategory;
@@ -105,7 +106,7 @@ export async function labelReviewedDraft(
   });
 
   await persistQuestionEmbedding(db, ai, stored.id, customerMessage);
-  return serializeReplyExample(stored);
+  return serializeReplyExample({ ...stored, originalDraft: draft.draftText });
 }
 
 export async function listReplyExamples(
@@ -119,22 +120,37 @@ export async function listReplyExamples(
     throw new AppError(400, 'VALIDATION_ERROR', 'Invalid cursor');
   }
 
+  const filters = {
+    ...(query.category ? { category: query.category } : {}),
+    ...(query.outcome ? { outcome: query.outcome } : {}),
+    ...(query.active === undefined ? {} : { active: query.active }),
+  };
+  const cursorFilter = cursorRow
+    ? {
+        OR: [
+          { createdAt: { lt: cursorRow.createdAt } },
+          { createdAt: cursorRow.createdAt, id: { lt: cursorRow.id } },
+        ],
+      }
+    : undefined;
+
   const rows = await db.replyExample.findMany({
+    where: cursorFilter ? { AND: [filters, cursorFilter] } : filters,
+    include: { draft: { select: { draftText: true } } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: query.limit + 1,
   });
-  const afterCursor = cursorRow
-    ? rows.filter(
-        (row) =>
-          row.createdAt < cursorRow.createdAt ||
-          (row.createdAt.getTime() === cursorRow.createdAt.getTime() &&
-            row.id < cursorRow.id),
-      )
-    : rows;
-  const page = afterCursor.slice(0, query.limit);
+  const hasMore = rows.length > query.limit;
+  const page = hasMore ? rows.slice(0, query.limit) : rows;
   const last = page[page.length - 1];
   return {
-    examples: page.map(serializeReplyExample),
-    nextCursor: afterCursor.length > query.limit && last ? last.id : null,
+    examples: page.map((row) =>
+      serializeReplyExample({
+        ...row,
+        originalDraft: row.draft.draftText,
+      }),
+    ),
+    nextCursor: hasMore && last ? last.id : null,
   };
 }
 
@@ -155,8 +171,12 @@ export async function updateReplyExample(
   const updated = await db.replyExample.update({
     where: { id: exampleId },
     data: { active: input.active },
+    include: { draft: { select: { draftText: true } } },
   });
-  return serializeReplyExample(updated);
+  return serializeReplyExample({
+    ...updated,
+    originalDraft: updated.draft.draftText,
+  });
 }
 
 export function serializeReplyExample(row: ReplyExampleRecord): ReplyExample {
@@ -165,6 +185,7 @@ export function serializeReplyExample(row: ReplyExampleRecord): ReplyExample {
     draftId: row.draftId,
     conversationId: row.conversationId,
     customerMessage: row.customerMessage,
+    originalDraft: row.originalDraft,
     sentReply: row.sentReply,
     outcome: row.outcome,
     category: row.category,

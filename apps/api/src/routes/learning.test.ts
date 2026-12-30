@@ -7,6 +7,7 @@ import {
   EditAndSendDraftResponseSchema,
   GenerateDraftResponseSchema,
   RejectDraftResponseSchema,
+  LearningInsightsResponseSchema,
   ReplyExampleListResponseSchema,
   UpdateReplyExampleResponseSchema,
 } from '@resolveai/shared';
@@ -272,6 +273,165 @@ describe('learning from agent edits', () => {
       false,
     );
   });
+
+  it('returns empty insights when no examples exist', async () => {
+    const agent = await createAgentAndLogin(app, db);
+    const response = await request(app)
+      .get('/api/learning/insights')
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(response.status).toBe(200);
+    const insights = LearningInsightsResponseSchema.parse(response.body).insights;
+    expect(insights.total).toBe(0);
+    expect(insights.rates).toEqual({ approval: 0, edit: 0, reject: 0 });
+    expect(insights.avgEditChangeRatio).toBeNull();
+    expect(insights.categories).toEqual([]);
+    expect(insights.lessons).toEqual([]);
+    expect(insights.rejectReasons).toEqual([]);
+  });
+
+  it('computes outcome rates, edit change, categories, and reject reasons', async () => {
+    const { agent, customer, conversation } = await seedRefundConversation(app, db);
+    const approvedDraft = await generateDraft(app, agent.token, conversation.id);
+    await request(app)
+      .post(`/api/drafts/${approvedDraft.id}/approve`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({});
+    await waitForExample(app, agent.token, approvedDraft.id);
+
+    const editConversation = await createConversation(app, customer.token, {
+      body: 'Can I get a refund if I still have the receipt?',
+      clientMessageId: 'refund-edit',
+    });
+    const editedDraft = await generateDraft(app, agent.token, editConversation.id);
+    await request(app)
+      .post(`/api/drafts/${editedDraft.id}/edit-and-send`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({
+        editedBody: 'Yes, you can request a refund within 14 days with your receipt.',
+      });
+    const edited = await waitForExample(app, agent.token, editedDraft.id);
+
+    const rejectConversation = await createConversation(app, customer.token, {
+      body: 'Can I get a refund if I still have the receipt?',
+      clientMessageId: 'refund-reject',
+    });
+    const rejectedDraft = await generateDraft(app, agent.token, rejectConversation.id);
+    await request(app)
+      .post(`/api/drafts/${rejectedDraft.id}/reject`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({ reason: 'Wrong tone' });
+    await waitForExample(app, agent.token, rejectedDraft.id);
+
+    const response = await request(app)
+      .get('/api/learning/insights')
+      .query({ range: 'all' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(response.status).toBe(200);
+    const insights = LearningInsightsResponseSchema.parse(response.body).insights;
+    expect(insights.total).toBe(3);
+    expect(insights.outcomes).toEqual({ approved: 1, edited: 1, rejected: 1 });
+    expect(insights.rates.approval).toBeCloseTo(1 / 3);
+    expect(insights.rates.edit).toBeCloseTo(1 / 3);
+    expect(insights.rates.reject).toBeCloseTo(1 / 3);
+    expect(insights.avgEditChangeRatio).toBeCloseTo(edited.changeRatio);
+    expect(insights.categories.some((row) => row.category === 'MISSING_INFO')).toBe(
+      true,
+    );
+    expect(insights.rejectReasons[0]).toEqual({ reason: 'Wrong tone', count: 1 });
+    expect(insights.daily.length).toBeGreaterThan(0);
+  });
+
+  it('excludes examples outside the selected range', async () => {
+    const agent = await createAgentAndLogin(app, db);
+    db.__replyExamples.push({
+      id: 'old-example',
+      draftId: 'old-draft',
+      conversationId: 'old-conv',
+      customerMessage: 'Old question',
+      sentReply: 'Old reply',
+      outcome: 'APPROVED',
+      category: 'NONE',
+      lesson: null,
+      rejectReason: null,
+      changeRatio: 0,
+      questionEmbedding: null,
+      active: true,
+      labeledAt: new Date('2026-01-01T00:00:00.000Z'),
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    });
+
+    const recent = await request(app)
+      .get('/api/learning/insights')
+      .query({ range: '7d' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(LearningInsightsResponseSchema.parse(recent.body).insights.total).toBe(0);
+
+    const all = await request(app)
+      .get('/api/learning/insights')
+      .query({ range: 'all' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(LearningInsightsResponseSchema.parse(all.body).insights.total).toBe(1);
+  });
+
+  it('blocks customers from reading insights', async () => {
+    const customer = await registerCustomer(app, 'casey@example.com');
+    const response = await request(app)
+      .get('/api/learning/insights')
+      .set('Authorization', `Bearer ${customer.token}`);
+    expect(response.status).toBe(403);
+  });
+
+  it('filters examples by outcome, category, and active flag', async () => {
+    const { agent, customer, conversation } = await seedRefundConversation(app, db);
+    const approvedDraft = await generateDraft(app, agent.token, conversation.id);
+    await request(app)
+      .post(`/api/drafts/${approvedDraft.id}/approve`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({});
+    await waitForExample(app, agent.token, approvedDraft.id);
+
+    const rejectConversation = await createConversation(app, customer.token, {
+      body: 'Can I get a refund if I still have the receipt?',
+      clientMessageId: 'refund-reject-filter',
+    });
+    const rejectedDraft = await generateDraft(app, agent.token, rejectConversation.id);
+    await request(app)
+      .post(`/api/drafts/${rejectedDraft.id}/reject`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({ reason: 'Wrong tone' });
+    const rejected = await waitForExample(app, agent.token, rejectedDraft.id);
+
+    const rejectedOnly = await request(app)
+      .get('/api/learning/examples')
+      .query({ outcome: 'REJECTED' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    const rejectedBody = ReplyExampleListResponseSchema.parse(rejectedOnly.body);
+    expect(rejectedBody.examples).toHaveLength(1);
+    expect(rejectedBody.examples[0]?.id).toBe(rejected.id);
+    expect(rejectedBody.examples[0]?.originalDraft.length).toBeGreaterThan(0);
+
+    const toneOnly = await request(app)
+      .get('/api/learning/examples')
+      .query({ category: 'TONE' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(ReplyExampleListResponseSchema.parse(toneOnly.body).examples).toHaveLength(1);
+
+    const admin = await createAdminAndLogin(app, db);
+    await request(app)
+      .patch(`/api/learning/examples/${rejected.id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ active: false });
+
+    const activeOnly = await request(app)
+      .get('/api/learning/examples')
+      .query({ active: 'true' })
+      .set('Authorization', `Bearer ${agent.token}`);
+    expect(
+      ReplyExampleListResponseSchema.parse(activeOnly.body).examples.every(
+        (example) => example.active,
+      ),
+    ).toBe(true);
+  });
 });
 
 async function waitForExample(
@@ -356,6 +516,21 @@ async function seedRefundConversation(
     agent,
     conversation: { id: conversation.body.conversation.id as string },
   };
+}
+
+async function createConversation(
+  app: ReturnType<typeof createApp>,
+  token: string,
+  initialMessage: { body: string; clientMessageId: string },
+): Promise<{ id: string }> {
+  const response = await request(app)
+    .post('/api/conversations')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      subject: 'Refund question',
+      initialMessage,
+    });
+  return { id: response.body.conversation.id as string };
 }
 
 async function registerCustomer(
