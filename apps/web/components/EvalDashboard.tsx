@@ -25,7 +25,7 @@ export function EvalDashboard({ token }: { token: string }) {
   const [runs, setRuns] = useState<EvalRunSummary[]>([]);
   const [selectedRun, setSelectedRun] = useState<EvalRunDetail | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [promptVersion, setPromptVersion] = useState('v1');
+  const [promptVersion, setPromptVersion] = useState('v3-learning');
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);

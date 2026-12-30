@@ -6,7 +6,22 @@ import {
   refusalDraft,
   type GroundedDraft,
 } from './citations.js';
-import { buildDraftPrompt, type PromptMessage } from './prompt.js';
+import {
+  loadFrequentLessons,
+  readLearningEnabled,
+  readLearningLessonLimit,
+  readLearningMinSimilarity,
+  readLearningTopK,
+  retrieveSimilarExamples,
+  type FrequentLesson,
+  type RetrievedExample,
+} from './learningRetrieve.js';
+import {
+  DEFAULT_DRAFT_PROMPT_VERSION,
+  buildDraftPrompt,
+  type PromptMessage,
+} from './prompt.js';
+import { snippet } from './redact.js';
 import { retrieveSimilarChunks, type RetrievedChunk } from './retrieve.js';
 import { withTimeout } from './timeout.js';
 import type { AiRuntime } from './types.js';
@@ -16,11 +31,14 @@ export type GroundedReplyInput = {
   latestCustomerMessage: string;
   messages: PromptMessage[];
   promptVersion?: string;
+  conversationId?: string;
 };
 
 export type GroundedReplyResult = {
   grounded: GroundedDraft;
   retrieved: RetrievedChunk[];
+  learnedExamples: RetrievedExample[];
+  learnedLessons: FrequentLesson[];
   latencyMs: number;
   promptTokens: number;
   completionTokens: number;
@@ -59,6 +77,8 @@ export async function generateGroundedReply(
         'No knowledge-base chunks met the similarity threshold for this question.',
       ),
       retrieved,
+      learnedExamples: [],
+      learnedLessons: [],
       latencyMs: Math.max(1, Date.now() - started),
       promptTokens: 0,
       completionTokens: 0,
@@ -68,16 +88,23 @@ export async function generateGroundedReply(
     };
   }
 
+  const learning = await loadLearningContext(db, queryEmbedding, input.conversationId);
   const prompt = buildDraftPrompt({
     subject: input.subject,
     messages: input.messages,
     latestCustomerMessage: input.latestCustomerMessage,
-    promptVersion: input.promptVersion,
+    promptVersion: input.promptVersion ?? DEFAULT_DRAFT_PROMPT_VERSION,
     chunks: retrieved.map((chunk) => ({
       id: chunk.id,
       documentTitle: chunk.documentTitle,
       content: chunk.content,
     })),
+    examples: learning.examples.map((example) => ({
+      customerMessage: example.customerMessage,
+      sentReply: example.sentReply,
+      outcome: example.outcome,
+    })),
+    lessons: learning.lessons,
   });
 
   try {
@@ -97,6 +124,8 @@ export async function generateGroundedReply(
     return {
       grounded,
       retrieved,
+      learnedExamples: learning.examples,
+      learnedLessons: learning.lessons,
       latencyMs: generated.latencyMs,
       promptTokens: generated.promptTokens ?? estimateTokens(prompt),
       completionTokens:
@@ -115,4 +144,36 @@ export async function generateGroundedReply(
 
 export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.length / 4));
+}
+
+export function learnedFromPayload(examples: RetrievedExample[]) {
+  return examples.map((example) => ({
+    id: example.id,
+    questionSnippet: snippet(example.customerMessage),
+    outcome: example.outcome,
+  }));
+}
+
+async function loadLearningContext(
+  db: PrismaClient,
+  embedding: number[],
+  conversationId: string | undefined,
+): Promise<{ examples: RetrievedExample[]; lessons: FrequentLesson[] }> {
+  if (!readLearningEnabled()) {
+    return { examples: [], lessons: [] };
+  }
+
+  try {
+    const [examples, lessons] = await Promise.all([
+      retrieveSimilarExamples(db, embedding, {
+        topK: readLearningTopK(),
+        minSimilarity: readLearningMinSimilarity(),
+        conversationId,
+      }),
+      loadFrequentLessons(db, readLearningLessonLimit()),
+    ]);
+    return { examples, lessons };
+  } catch {
+    return { examples: [], lessons: [] };
+  }
 }

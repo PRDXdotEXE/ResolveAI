@@ -12,7 +12,7 @@ import { AppError } from './errors.js';
 import { persistConversationMessage } from './messages.js';
 import { stripCitationIds } from './rag/citationText.js';
 import { summarizeEdit } from './rag/editDiff.js';
-import { generateGroundedReply } from './rag/generate.js';
+import { generateGroundedReply, learnedFromPayload } from './rag/generate.js';
 import { canTransitionDraft } from './rag/transitions.js';
 import type { AiRuntime } from './rag/types.js';
 import { serializeDraft } from './serialize.js';
@@ -59,6 +59,7 @@ export async function generateConversationDraft(
   const generated = await generateGroundedReply(db, ai, {
     subject: conversation.subject,
     latestCustomerMessage: latestCustomer.body,
+    conversationId: conversation.id,
     messages: recent.map((message) => ({
       role: roleById.get(message.senderId) ?? 'CUSTOMER',
       body: message.body,
@@ -78,6 +79,9 @@ export async function generateConversationDraft(
     model: generated.model,
     promptTokens: generated.shortCircuited ? null : generated.promptTokens,
     completionTokens: generated.shortCircuited ? null : generated.completionTokens,
+    learnedExampleIds: generated.learnedExamples.map((example) => example.id),
+    learnedLessons: generated.learnedLessons.map((lesson) => lesson.lesson),
+    learnedFrom: learnedFromPayload(generated.learnedExamples),
   };
 
   await markPendingDraftsStale(db, conversation.id, io);
