@@ -25,6 +25,7 @@ flowchart LR
 - **pgvector RAG with grounded citations and refusal guardrails.** Knowledge-base chunks are embedded and retrieved with cosine similarity. Weak retrieval writes a refusal draft (`needsHuman`) instead of inventing policy. Citations must refer to retrieved chunks.
 - **Stale-draft detection.** A new customer message, or a newly generated draft, marks remaining `PENDING` drafts `STALE` so an agent cannot send an outdated suggestion.
 - **LLM-as-a-Judge eval suite.** `/evals` runs golden cases through the same retrieval and draft path, then scores refusal/citation checks plus Gemini groundedness and relevance.
+- **Learning from agent edits.** Reviewed drafts become labeled `ReplyExample` rows, the Learning dashboard shows what agents fix, similar approved replies feed later drafts as style-only examples, and a leave-one-out replay checks whether that loop actually reduces edits.
 
 More detail lives in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
@@ -63,6 +64,25 @@ Demo accounts (password `ResolveAI-demo-1`):
 `pnpm db:seed` is idempotent. Stop Postgres with `pnpm db:down`. Cloud Agents use native Postgres 16 + pgvector instead of Docker; see [AGENTS.md](./AGENTS.md).
 
 Leave `GEMINI_API_KEY` empty for offline local development. The API then uses the fake AI runtime. Put a real key in Cursor Cloud Agent Secrets, not in git.
+
+## Learning from agent edits
+
+The four-part loop is:
+
+1. **Capture.** When an agent approves, edits, or rejects a draft, ResolveAI stores a `ReplyExample` with the customer question, the reply that was sent (or the reject reason), a fix category, and a short lesson.
+2. **Dashboard.** `/learning` shows approval, edit, and reject rates, the categories agents fix most, frequent lessons, and a before/after diff of each example.
+3. **Few-shot style examples.** Later drafts can retrieve similar active approved or edited replies. Those examples are style and structure only. Facts still have to come from knowledge-base chunks, and emails, phone numbers, and order ids are stripped before prompting.
+4. **Replay proof.** `/evals` can replay held-out historical replies twice: baseline (`v2`, learning off) and learning (`v3-learning`). Leave-one-out means the example being scored, and every example from its conversation, is excluded from retrieval so the model cannot copy the answer it is being graded on.
+
+How to read a replay run:
+
+- **changeRatio** is the existing character-level edit distance between a generated draft and the human `sentReply`, scaled to 0..1. Lower means an agent would still have less to edit.
+- **Edit reduction** is `(mean baseline change - mean learning change) / mean baseline change`. The headline “Agents would edit X% less with learning” is that relative reduction. A negative number means learning drafts were farther from the human replies.
+- **Cases improved** is the share of replayed examples where learning change was strictly lower than baseline change. Ties are not improvements.
+- **Groundedness guardrail** fails the win if learning groundedness drops by more than 0.05 or citation accuracy falls. Learning should not win by dropping citations or inventing policy.
+- Offline runs with an empty `GEMINI_API_KEY` use the fake runtime and are labeled **offline demo run**. Those numbers prove the pipeline. They are not Gemini results.
+
+Reproduce a run locally after `pnpm db:seed`: sign in as an admin, open Evaluations, and start **Learning replay**. This repository does not publish canned Gemini scores. Run the replay with a real key and report that output.
 
 ## Production migrate and seed
 
@@ -201,5 +221,6 @@ This repository does not publish canned benchmark numbers. Run the script agains
 - `GET /api/learning/examples` · `GET /api/learning/insights` · `PATCH /api/learning/examples/:id`
 - `GET/POST /api/evals/cases` · `DELETE /api/evals/cases/:id`
 - `GET /api/evals/runs` · `GET /api/evals/runs/:id` · `POST /api/evals/runs`
+- `GET /api/evals/replay` · `GET /api/evals/replay/:id` · `POST /api/evals/replay` (ADMIN, max 20 cases)
 
 Authenticated routes expect `Authorization: Bearer <token>`. Socket.IO uses the same JWT and conversation rooms `conv:<conversationId>`.

@@ -88,6 +88,7 @@ export type EvalCaseRecord = {
 
 export type EvalRunRecord = {
   id: string;
+  kind: 'GOLDEN' | 'REPLAY';
   promptVersion: string;
   chatModel: string;
   embeddingModel: string;
@@ -103,9 +104,57 @@ export type EvalRunRecord = {
   totalInputTokens: number;
   totalOutputTokens: number;
   estimatedCostUsd: number;
+  offlineDemo: boolean;
+  meanBaselineChange: number | null;
+  meanLearningChange: number | null;
+  medianBaselineChange: number | null;
+  medianLearningChange: number | null;
+  improvedShare: number | null;
+  editReductionPct: number | null;
+  baselineGroundedness: number | null;
+  learningGroundedness: number | null;
+  groundednessDelta: number | null;
+  groundingRegressed: boolean | null;
+  baselineCitationAccuracy: number | null;
+  learningCitationAccuracy: number | null;
+  latencyDeltaMs: number | null;
+  tokenDelta: number | null;
+  costDeltaUsd: number | null;
   createdById: string;
   createdAt: Date;
   completedAt: Date | null;
+};
+
+export type ReplayCaseResultRecord = {
+  id: string;
+  runId: string;
+  exampleId: string;
+  conversationId: string;
+  question: string;
+  humanReply: string;
+  outcome: 'APPROVED' | 'EDITED' | 'REJECTED';
+  baselineDraft: string;
+  learningDraft: string;
+  baselineChangeRatio: number;
+  learningChangeRatio: number;
+  improved: boolean;
+  baselineGrounded: boolean;
+  learningGrounded: boolean;
+  baselineGroundedness: number | null;
+  learningGroundedness: number | null;
+  baselineCitationCorrect: boolean;
+  learningCitationCorrect: boolean;
+  baselineSimilarity: number | null;
+  learningSimilarity: number | null;
+  baselineLatencyMs: number;
+  learningLatencyMs: number;
+  baselineTokens: number;
+  learningTokens: number;
+  baselineCostUsd: number;
+  learningCostUsd: number;
+  learnedFromIds: string[];
+  error: string | null;
+  createdAt: Date;
 };
 
 export type ReplyExampleRecord = {
@@ -172,10 +221,15 @@ export type MemoryPrisma = PrismaClient & {
   __evalCases: EvalCaseRecord[];
   __evalRuns: EvalRunRecord[];
   __evalCaseResults: EvalCaseResultRecord[];
+  __replayCaseResults: ReplayCaseResultRecord[];
   __replyExamples: ReplyExampleRecord[];
   searchSimilarExamples?: (
     embedding: number[],
-    options: { topK: number; conversationId?: string },
+    options: {
+      topK: number;
+      conversationId?: string;
+      excludeExampleIds?: string[];
+    },
   ) => Array<{
     id: string;
     conversationId: string;
@@ -207,6 +261,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   const evalCases: EvalCaseRecord[] = [];
   const evalRuns: EvalRunRecord[] = [];
   const evalCaseResults: EvalCaseResultRecord[] = [];
+  const replayCaseResults: ReplayCaseResultRecord[] = [];
   const replyExamples: ReplyExampleRecord[] = [];
   let sequence = 0;
   let clock = Date.now();
@@ -231,6 +286,7 @@ export function createMemoryPrisma(): MemoryPrisma {
     __evalCases: evalCases,
     __evalRuns: evalRuns,
     __evalCaseResults: evalCaseResults,
+    __replayCaseResults: replayCaseResults,
     __replyExamples: replyExamples,
     $queryRaw: async () => [{ extname: 'vector' }],
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -750,8 +806,9 @@ export function createMemoryPrisma(): MemoryPrisma {
       }: {
         where?: {
           category?: ReplyExampleRecord['category'];
-          outcome?: ReplyExampleRecord['outcome'];
+          outcome?: ReplyExampleRecord['outcome'] | { in?: ReplyExampleRecord['outcome'][] };
           active?: boolean;
+          sentReply?: { not?: null };
           AND?: Array<Record<string, unknown>>;
           OR?: Array<{
             createdAt?: Date | { lt?: Date };
@@ -902,16 +959,19 @@ export function createMemoryPrisma(): MemoryPrisma {
         data,
       }: {
         data: {
+          kind?: 'GOLDEN' | 'REPLAY';
           promptVersion: string;
           chatModel: string;
           embeddingModel: string;
           status?: 'RUNNING' | 'COMPLETED' | 'FAILED';
           totalCases?: number;
+          offlineDemo?: boolean;
           createdById: string;
         };
       }): Promise<EvalRunRecord> => {
         const run: EvalRunRecord = {
           id: nextId('evalrun'),
+          kind: data.kind ?? 'GOLDEN',
           promptVersion: data.promptVersion,
           chatModel: data.chatModel,
           embeddingModel: data.embeddingModel,
@@ -927,6 +987,22 @@ export function createMemoryPrisma(): MemoryPrisma {
           totalInputTokens: 0,
           totalOutputTokens: 0,
           estimatedCostUsd: 0,
+          offlineDemo: data.offlineDemo ?? false,
+          meanBaselineChange: null,
+          meanLearningChange: null,
+          medianBaselineChange: null,
+          medianLearningChange: null,
+          improvedShare: null,
+          editReductionPct: null,
+          baselineGroundedness: null,
+          learningGroundedness: null,
+          groundednessDelta: null,
+          groundingRegressed: null,
+          baselineCitationAccuracy: null,
+          learningCitationAccuracy: null,
+          latencyDeltaMs: null,
+          tokenDelta: null,
+          costDeltaUsd: null,
           createdById: data.createdById,
           createdAt: now(),
           completedAt: null,
@@ -935,11 +1011,16 @@ export function createMemoryPrisma(): MemoryPrisma {
         return run;
       },
       findMany: async ({
+        where,
         orderBy,
       }: {
+        where?: { kind?: 'GOLDEN' | 'REPLAY' };
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
       } = {}): Promise<EvalRunRecord[]> => {
-        return sortByCreatedAt(evalRuns, orderBy?.[0]?.createdAt ?? 'desc');
+        const rows = where?.kind
+          ? evalRuns.filter((run) => run.kind === where.kind)
+          : evalRuns;
+        return sortByCreatedAt(rows, orderBy?.[0]?.createdAt ?? 'desc');
       },
       findUnique: async ({
         where,
@@ -985,6 +1066,33 @@ export function createMemoryPrisma(): MemoryPrisma {
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
       } = {}): Promise<EvalCaseResultRecord[]> => {
         const rows = evalCaseResults.filter((result) =>
+          where?.runId ? result.runId === where.runId : true,
+        );
+        return sortByCreatedAt(rows, orderBy?.[0]?.createdAt ?? 'asc');
+      },
+    },
+    replayCaseResult: {
+      create: async ({
+        data,
+      }: {
+        data: Omit<ReplayCaseResultRecord, 'id' | 'createdAt'>;
+      }): Promise<ReplayCaseResultRecord> => {
+        const result: ReplayCaseResultRecord = {
+          ...data,
+          id: nextId('replayresult'),
+          createdAt: now(),
+        };
+        replayCaseResults.push(result);
+        return result;
+      },
+      findMany: async ({
+        where,
+        orderBy,
+      }: {
+        where?: { runId?: string };
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<ReplayCaseResultRecord[]> => {
+        const rows = replayCaseResults.filter((result) =>
           where?.runId ? result.runId === where.runId : true,
         );
         return sortByCreatedAt(rows, orderBy?.[0]?.createdAt ?? 'asc');
@@ -1219,8 +1327,9 @@ function matchesReplyExample(
   row: ReplyExampleRecord,
   where?: {
     category?: ReplyExampleRecord['category'];
-    outcome?: ReplyExampleRecord['outcome'];
+    outcome?: ReplyExampleRecord['outcome'] | { in?: ReplyExampleRecord['outcome'][] };
     active?: boolean;
+    sentReply?: { not?: null };
     AND?: Array<Record<string, unknown>>;
     OR?: Array<{
       createdAt?: Date | { lt?: Date };
@@ -1260,7 +1369,18 @@ function matchesReplyExample(
   if (where.category && row.category !== where.category) {
     return false;
   }
-  if (where.outcome && row.outcome !== where.outcome) {
+  if (typeof where.outcome === 'string' && row.outcome !== where.outcome) {
+    return false;
+  }
+  if (
+    where.outcome &&
+    typeof where.outcome === 'object' &&
+    where.outcome.in &&
+    !where.outcome.in.includes(row.outcome)
+  ) {
+    return false;
+  }
+  if (where.sentReply?.not === null && row.sentReply === null) {
     return false;
   }
   if (where.active !== undefined && row.active !== where.active) {

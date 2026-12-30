@@ -350,6 +350,9 @@ export type EvalExpectedBehavior = z.infer<typeof EvalExpectedBehaviorSchema>;
 export const EvalRunStatusSchema = z.enum(['RUNNING', 'COMPLETED', 'FAILED']);
 export type EvalRunStatus = z.infer<typeof EvalRunStatusSchema>;
 
+export const EvalRunKindSchema = z.enum(['GOLDEN', 'REPLAY']);
+export type EvalRunKind = z.infer<typeof EvalRunKindSchema>;
+
 export const EvalCaseSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -459,6 +462,108 @@ export type CreateEvalRunRequest = z.infer<typeof CreateEvalRunRequestSchema>;
 
 export const CreateEvalRunResponseSchema = EvalRunDetailResponseSchema;
 export type CreateEvalRunResponse = EvalRunDetailResponse;
+
+export const REPLAY_CASE_CAP = 20;
+export const REPLAY_BASELINE_PROMPT_VERSION = 'v2';
+export const REPLAY_LEARNING_PROMPT_VERSION = 'v3-learning';
+export const GROUNDING_REGRESSION_MARGIN = 0.05;
+
+export const ReplayCaseResultSchema = z.object({
+  id: z.string(),
+  runId: z.string(),
+  exampleId: z.string(),
+  conversationId: z.string(),
+  question: z.string(),
+  humanReply: z.string(),
+  outcome: z.enum(['APPROVED', 'EDITED']),
+  baselineDraft: z.string(),
+  learningDraft: z.string(),
+  baselineChangeRatio: z.number(),
+  learningChangeRatio: z.number(),
+  improved: z.boolean(),
+  baselineGrounded: z.boolean(),
+  learningGrounded: z.boolean(),
+  baselineGroundedness: z.number().nullable(),
+  learningGroundedness: z.number().nullable(),
+  baselineCitationCorrect: z.boolean(),
+  learningCitationCorrect: z.boolean(),
+  baselineSimilarity: z.number().nullable(),
+  learningSimilarity: z.number().nullable(),
+  baselineLatencyMs: z.number().int(),
+  learningLatencyMs: z.number().int(),
+  baselineTokens: z.number().int(),
+  learningTokens: z.number().int(),
+  baselineCostUsd: z.number(),
+  learningCostUsd: z.number(),
+  learnedFromIds: z.array(z.string()),
+  error: z.string().nullable(),
+});
+export type ReplayCaseResult = z.infer<typeof ReplayCaseResultSchema>;
+
+export const ReplayRunSummarySchema = z.object({
+  id: z.string(),
+  kind: z.literal('REPLAY'),
+  promptVersion: z.string(),
+  baselinePromptVersion: z.string(),
+  chatModel: z.string(),
+  embeddingModel: z.string(),
+  status: EvalRunStatusSchema,
+  totalCases: z.number().int(),
+  offlineDemo: z.boolean(),
+  meanBaselineChange: z.number().nullable(),
+  meanLearningChange: z.number().nullable(),
+  medianBaselineChange: z.number().nullable(),
+  medianLearningChange: z.number().nullable(),
+  improvedShare: z.number().nullable(),
+  editReductionPct: z.number().nullable(),
+  baselineGroundedness: z.number().nullable(),
+  learningGroundedness: z.number().nullable(),
+  groundednessDelta: z.number().nullable(),
+  groundingRegressed: z.boolean().nullable(),
+  baselineCitationAccuracy: z.number().nullable(),
+  learningCitationAccuracy: z.number().nullable(),
+  latencyDeltaMs: z.number().nullable(),
+  tokenDelta: z.number().int().nullable(),
+  costDeltaUsd: z.number().nullable(),
+  estimatedCostUsd: z.number(),
+  createdById: z.string(),
+  createdAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+export type ReplayRunSummary = z.infer<typeof ReplayRunSummarySchema>;
+
+export const ReplayRunDetailSchema = ReplayRunSummarySchema.extend({
+  results: z.array(ReplayCaseResultSchema),
+});
+export type ReplayRunDetail = z.infer<typeof ReplayRunDetailSchema>;
+
+export const ReplayRunListResponseSchema = z.object({
+  runs: z.array(ReplayRunSummarySchema),
+});
+export type ReplayRunListResponse = z.infer<typeof ReplayRunListResponseSchema>;
+
+export const ReplayRunDetailResponseSchema = z.object({
+  run: ReplayRunDetailSchema,
+});
+export type ReplayRunDetailResponse = z.infer<typeof ReplayRunDetailResponseSchema>;
+
+export const CreateReplayRunRequestSchema = z
+  .object({
+    limit: z.number().int().min(1).max(REPLAY_CASE_CAP).optional(),
+  })
+  .strict();
+export type CreateReplayRunRequest = z.infer<typeof CreateReplayRunRequestSchema>;
+
+export const CreateReplayRunResponseSchema = ReplayRunDetailResponseSchema;
+export type CreateReplayRunResponse = ReplayRunDetailResponse;
+
+export const ReplaySimilarityJudgeOutputSchema = z.object({
+  similarityScore: z.number().min(0).max(1),
+  judgeReasoning: userFacingString().trim().min(1).max(2_000),
+});
+export type ReplaySimilarityJudgeOutput = z.infer<
+  typeof ReplaySimilarityJudgeOutputSchema
+>;
 
 export const EvalJudgeOutputSchema = z.object({
   groundednessScore: z.number().min(0).max(1),

@@ -19,8 +19,11 @@ import {
   kpiCards,
 } from '@/lib/eval-view';
 import { formatDateTime, previewText } from '@/lib/format';
+import { useAuth } from './AuthProvider';
+import { LearningReplaySection } from './LearningReplaySection';
 
 export function EvalDashboard({ token }: { token: string }) {
+  const { user } = useAuth();
   const [cases, setCases] = useState<EvalCase[]>([]);
   const [runs, setRuns] = useState<EvalRunSummary[]>([]);
   const [selectedRun, setSelectedRun] = useState<EvalRunDetail | null>(null);
@@ -194,6 +197,8 @@ export function EvalDashboard({ token }: { token: string }) {
           </p>
         ) : null}
       </section>
+
+      <LearningReplaySection token={token} role={user?.role ?? 'AGENT'} />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((card) => (

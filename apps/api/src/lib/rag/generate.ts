@@ -32,6 +32,8 @@ export type GroundedReplyInput = {
   messages: PromptMessage[];
   promptVersion?: string;
   conversationId?: string;
+  learningEnabled?: boolean;
+  excludeExampleIds?: string[];
 };
 
 export type GroundedReplyResult = {
@@ -88,7 +90,11 @@ export async function generateGroundedReply(
     };
   }
 
-  const learning = await loadLearningContext(db, queryEmbedding, input.conversationId);
+  const learning = await loadLearningContext(db, queryEmbedding, {
+    conversationId: input.conversationId,
+    learningEnabled: input.learningEnabled,
+    excludeExampleIds: input.excludeExampleIds,
+  });
   const prompt = buildDraftPrompt({
     subject: input.subject,
     messages: input.messages,
@@ -157,9 +163,14 @@ export function learnedFromPayload(examples: RetrievedExample[]) {
 async function loadLearningContext(
   db: PrismaClient,
   embedding: number[],
-  conversationId: string | undefined,
+  options: {
+    conversationId?: string;
+    learningEnabled?: boolean;
+    excludeExampleIds?: string[];
+  },
 ): Promise<{ examples: RetrievedExample[]; lessons: FrequentLesson[] }> {
-  if (!readLearningEnabled()) {
+  const enabled = options.learningEnabled ?? readLearningEnabled();
+  if (!enabled) {
     return { examples: [], lessons: [] };
   }
 
@@ -168,9 +179,12 @@ async function loadLearningContext(
       retrieveSimilarExamples(db, embedding, {
         topK: readLearningTopK(),
         minSimilarity: readLearningMinSimilarity(),
-        conversationId,
+        conversationId: options.conversationId,
+        excludeExampleIds: options.excludeExampleIds,
       }),
-      loadFrequentLessons(db, readLearningLessonLimit()),
+      loadFrequentLessons(db, readLearningLessonLimit(), {
+        excludeConversationId: options.conversationId,
+      }),
     ]);
     return { examples, lessons };
   } catch {

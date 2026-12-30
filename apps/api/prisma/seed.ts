@@ -530,7 +530,9 @@ async function seedReplyExamples(customerId: string, agentId: string): Promise<v
     : createFakeAiRuntime().embeddings;
 
   for (const sample of DEMO_REPLY_EXAMPLES) {
-    const conversationId = `seed-learn-${sample.topic}`;
+    // One conversation per demo example so leave-one-out replay can still
+    // retrieve other examples from the same topic.
+    const conversationId = `seed-learn-${sample.id}`;
     await prisma.conversation.upsert({
       where: { id: conversationId },
       update: {

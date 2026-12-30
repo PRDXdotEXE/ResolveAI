@@ -88,8 +88,15 @@ vi.mock('@/lib/api', () => ({
         case: { ...evalCase, id: 'case_2', name: 'Shipping window' },
       })),
       deleteCase: vi.fn(async () => undefined),
+      listReplayRuns: vi.fn(async () => ({ runs: [] })),
+      getReplayRun: vi.fn(async () => ({ run: null })),
+      createReplayRun: vi.fn(async () => ({ run: null })),
     },
   },
+}));
+
+vi.mock('./AuthProvider', () => ({
+  useAuth: () => ({ user: { role: 'AGENT' } }),
 }));
 
 afterEach(() => {

@@ -179,6 +179,11 @@ enum EvalRunStatus {
   FAILED
 }
 
+enum EvalRunKind {
+  GOLDEN
+  REPLAY
+}
+
 model EvalCase {
   id                String               @id @default(cuid())
   name              String
@@ -191,29 +196,48 @@ model EvalCase {
 }
 
 model EvalRun {
-  id                String         @id @default(cuid())
-  promptVersion     String
-  chatModel         String
-  embeddingModel    String
-  status            EvalRunStatus  @default(RUNNING)
-  totalCases        Int            @default(0)
-  passedCases       Int            @default(0)
-  avgGroundedness   Float?
-  avgRelevance      Float?
-  citationAccuracy  Float?
-  refusalAccuracy   Float?
-  avgLatencyMs      Float?
-  p95LatencyMs      Float?
-  totalInputTokens  Int            @default(0)
-  totalOutputTokens Int            @default(0)
-  estimatedCostUsd  Float          @default(0)
-  createdById       String
-  createdBy         User           @relation(fields: [createdById], references: [id])
-  createdAt         DateTime       @default(now())
-  completedAt       DateTime?
-  results           EvalCaseResult[]
+  id                       String            @id @default(cuid())
+  kind                     EvalRunKind       @default(GOLDEN)
+  promptVersion            String
+  chatModel                String
+  embeddingModel           String
+  status                   EvalRunStatus     @default(RUNNING)
+  totalCases               Int               @default(0)
+  passedCases              Int               @default(0)
+  avgGroundedness          Float?
+  avgRelevance             Float?
+  citationAccuracy         Float?
+  refusalAccuracy          Float?
+  avgLatencyMs             Float?
+  p95LatencyMs             Float?
+  totalInputTokens         Int               @default(0)
+  totalOutputTokens        Int               @default(0)
+  estimatedCostUsd         Float             @default(0)
+  offlineDemo              Boolean           @default(false)
+  meanBaselineChange       Float?
+  meanLearningChange       Float?
+  medianBaselineChange     Float?
+  medianLearningChange     Float?
+  improvedShare            Float?
+  editReductionPct         Float?
+  baselineGroundedness     Float?
+  learningGroundedness     Float?
+  groundednessDelta        Float?
+  groundingRegressed       Boolean?
+  baselineCitationAccuracy Float?
+  learningCitationAccuracy Float?
+  latencyDeltaMs           Float?
+  tokenDelta               Int?
+  costDeltaUsd             Float?
+  createdById              String
+  createdBy                User              @relation(fields: [createdById], references: [id])
+  createdAt                DateTime          @default(now())
+  completedAt              DateTime?
+  results                  EvalCaseResult[]
+  replayResults            ReplayCaseResult[]
 
   @@index([createdAt])
+  @@index([kind, createdAt])
 }
 
 model EvalCaseResult {
@@ -245,4 +269,40 @@ model EvalCaseResult {
 
   @@index([runId])
   @@index([caseId])
+}
+
+model ReplayCaseResult {
+  id                       String   @id @default(cuid())
+  runId                    String
+  run                      EvalRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  exampleId                String
+  conversationId           String
+  question                 String
+  humanReply               String
+  outcome                  ReplyExampleOutcome
+  baselineDraft            String
+  learningDraft            String
+  baselineChangeRatio      Float
+  learningChangeRatio      Float
+  improved                 Boolean
+  baselineGrounded         Boolean
+  learningGrounded         Boolean
+  baselineGroundedness     Float?
+  learningGroundedness     Float?
+  baselineCitationCorrect  Boolean
+  learningCitationCorrect  Boolean
+  baselineSimilarity       Float?
+  learningSimilarity       Float?
+  baselineLatencyMs        Int
+  learningLatencyMs        Int
+  baselineTokens           Int
+  learningTokens           Int
+  baselineCostUsd          Float
+  learningCostUsd          Float
+  learnedFromIds           String[]
+  error                    String?
+  createdAt                DateTime @default(now())
+
+  @@index([runId])
+  @@index([exampleId])
 }
