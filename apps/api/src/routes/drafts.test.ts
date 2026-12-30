@@ -257,6 +257,27 @@ describe('AI drafts API', () => {
     expect(db.__messages).toHaveLength(before);
   });
 
+  it('returns 502 when the AI provider fails and does not send a customer message', async () => {
+    const runtime = createFakeAiRuntime({
+      generate: () => {
+        throw new Error('gemini unavailable');
+      },
+    });
+    app = createApp(db, undefined, runtime);
+    const { agent, conversation } = await seedRefundConversation(app, db);
+    const before = db.__messages.length;
+
+    const response = await request(app)
+      .post(`/api/conversations/${conversation.id}/draft`)
+      .set('Authorization', `Bearer ${agent.token}`)
+      .send({});
+
+    expect(response.status).toBe(502);
+    expect(ApiErrorSchema.parse(response.body).error.code).toBe('AI_PROVIDER_ERROR');
+    expect(db.__messages).toHaveLength(before);
+    expect(db.__drafts).toHaveLength(0);
+  });
+
   it('returns 504 when draft generation exceeds the AI timeout', async () => {
     const runtime = createFakeAiRuntime({
       timeoutMs: 30,

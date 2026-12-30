@@ -103,6 +103,60 @@ export type InboxDraftArea = {
   draft: AiDraft | null;
 };
 
+export type DraftGenerationState =
+  | { status: 'idle' }
+  | { status: 'generating' }
+  | { status: 'unavailable'; message: string };
+
+export type InboxDraftView =
+  | { status: 'hidden' }
+  | { status: 'idle'; draft: AiDraft | null }
+  | { status: 'generating'; draft: AiDraft | null }
+  | { status: 'ready'; draft: AiDraft }
+  | { status: 'unavailable'; draft: AiDraft | null; message: string };
+
+export const AI_DRAFT_UNAVAILABLE_MESSAGE =
+  'AI draft unavailable. Reply manually or retry.';
+
+export function inboxDraftView(input: {
+  area: InboxDraftArea;
+  generation: DraftGenerationState;
+}): InboxDraftView {
+  if (!input.area.visible) {
+    return { status: 'hidden' };
+  }
+  if (input.generation.status === 'generating') {
+    return { status: 'generating', draft: input.area.draft };
+  }
+  if (input.generation.status === 'unavailable') {
+    return {
+      status: 'unavailable',
+      draft: input.area.draft,
+      message: input.generation.message,
+    };
+  }
+  if (input.area.draft) {
+    return { status: 'ready', draft: input.area.draft };
+  }
+  return { status: 'idle', draft: null };
+}
+
+export function isAiDraftFailure(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const candidate = error as { status?: unknown; code?: unknown };
+  return (
+    candidate.code === 'AI_TIMEOUT' ||
+    candidate.code === 'AI_PROVIDER_ERROR' ||
+    candidate.code === 'AI_UNAVAILABLE' ||
+    candidate.code === 'AI_INVALID_RESPONSE' ||
+    candidate.status === 502 ||
+    candidate.status === 503 ||
+    candidate.status === 504
+  );
+}
+
 export function inboxDraftArea(input: {
   messages: Message[];
   drafts: AiDraft[];

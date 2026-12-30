@@ -163,4 +163,28 @@ describe('AIDraftCard', () => {
       screen.getByRole('button', { name: 'Generate AI Draft' }),
     ).toBeVisible();
   });
+
+  it('shows the unavailable fallback and keeps retry available', () => {
+    render(
+      <AIDraftCard
+        draft={null}
+        generating={false}
+        acting={false}
+        unavailable
+        error="AI draft unavailable. Reply manually or retry."
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={() => undefined}
+        onReject={() => undefined}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'AI draft unavailable. Reply manually or retry.',
+    );
+    expect(
+      screen.getByText(/Reply manually or retry. Nothing is sent to the customer/),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Retry AI Draft' })).toBeEnabled();
+  });
 });

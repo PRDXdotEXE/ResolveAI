@@ -18,12 +18,22 @@ import { isUniqueConstraintError } from '../lib/messages.js';
 import { serializeUser } from '../lib/serialize.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
+import {
+  createMemoryRateLimiter,
+  createRateLimiter,
+  DEFAULT_AUTH_RATE_LIMIT,
+  type MemoryRateLimiter,
+} from '../middleware/rateLimit.js';
 
-export function createAuthRouter(db: PrismaClient): ExpressRouter {
+export function createAuthRouter(
+  db: PrismaClient,
+  authLimiter: MemoryRateLimiter = createMemoryRateLimiter(DEFAULT_AUTH_RATE_LIMIT),
+): ExpressRouter {
   const authRouter: ExpressRouter = Router();
   const requireAuth = createRequireAuth(db);
+  const limitAuth = createRateLimiter(DEFAULT_AUTH_RATE_LIMIT, authLimiter);
 
-  authRouter.post('/register', async (req, res, next) => {
+  authRouter.post('/register', limitAuth, async (req, res, next) => {
     try {
       const input = parseWithSchema(RegisterRequestSchema, req.body);
       assertJwtSecretConfigured();
@@ -72,7 +82,7 @@ export function createAuthRouter(db: PrismaClient): ExpressRouter {
     }
   });
 
-  authRouter.post('/demo', async (req, res, next) => {
+  authRouter.post('/demo', limitAuth, async (req, res, next) => {
     try {
       const input = parseWithSchema(DemoLoginRequestSchema, req.body);
       const email =
@@ -100,7 +110,7 @@ export function createAuthRouter(db: PrismaClient): ExpressRouter {
     }
   });
 
-  authRouter.post('/login', async (req, res, next) => {
+  authRouter.post('/login', limitAuth, async (req, res, next) => {
     try {
       const input = parseWithSchema(LoginRequestSchema, req.body);
       const user = await db.user.findUnique({

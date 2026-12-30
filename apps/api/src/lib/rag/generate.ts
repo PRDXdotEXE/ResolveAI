@@ -23,7 +23,7 @@ import {
 } from './prompt.js';
 import { isOfflineDemoRuntime } from '../evals/replayMetrics.js';
 import { detectPromptInjection } from './injection.js';
-import { snippet } from './redact.js';
+import { redactPersonalDetails, snippet } from './redact.js';
 import { retrieveChunksForQuery, type RetrievedChunk } from './retrieve.js';
 import { isOutOfScopeQuestion } from './scope.js';
 import { withTimeout } from './timeout.js';
@@ -224,7 +224,7 @@ export function estimateTokens(text: string): number {
 export function learnedFromPayload(examples: RetrievedExample[]) {
   return examples.map((example) => ({
     id: example.id,
-    questionSnippet: snippet(example.customerMessage),
+    questionSnippet: snippet(redactPersonalDetails(example.customerMessage)),
     outcome: example.outcome,
   }));
 }

@@ -38,6 +38,14 @@ import {
   type InboxServer,
   type InboxSocketData,
 } from './emit.js';
+import {
+  consumeRateLimit,
+  createMemoryRateLimiter,
+  DEFAULT_MESSAGE_RATE_LIMIT,
+  rateLimitKey,
+  rateLimitedSocketError,
+  type MemoryRateLimiter,
+} from '../middleware/rateLimit.js';
 
 type InboxSocket = Socket<
   ClientToServerEvents,
@@ -52,7 +60,11 @@ export function safeAck<T>(ack: unknown, payload: T): void {
   }
 }
 
-export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
+export function attachSocketServer(
+  io: InboxServer,
+  db: PrismaClient,
+  messageLimiter: MemoryRateLimiter = createMemoryRateLimiter(DEFAULT_MESSAGE_RATE_LIMIT),
+): void {
   io.use(async (socket, next) => {
     try {
       const token = extractSocketToken(socket);
@@ -93,7 +105,7 @@ export function attachSocketServer(io: InboxServer, db: PrismaClient): void {
     });
 
     socket.on('message:send', (payload, ack) => {
-      void handleMessageSend(io, db, socket, payload, ack);
+      void handleMessageSend(io, db, socket, payload, ack, messageLimiter);
     });
 
     socket.on('typing:start', (payload) => {
@@ -160,12 +172,21 @@ async function handleMessageSend(
   db: PrismaClient,
   socket: InboxSocket,
   payload: unknown,
-  ack?: unknown,
+  ack: unknown,
+  messageLimiter: MemoryRateLimiter,
 ): Promise<void> {
   try {
     await refreshSocketUser(db, socket);
     const input = parseWithSchema(MessageSendPayloadSchema, payload);
     await loadConversationForUser(db, input.conversationId, socket.data.user);
+    const decision = consumeRateLimit(
+      messageLimiter,
+      rateLimitKey(socket.data.user.id, socket.handshake.address),
+    );
+    if (!decision.ok) {
+      safeAck<MessageSendAck>(ack, { ok: false, error: rateLimitedSocketError() });
+      return;
+    }
     const result = await persistConversationMessage(
       db,
       socket.data.user,

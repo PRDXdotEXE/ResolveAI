@@ -23,6 +23,7 @@ export function AIDraftCard({
   generating,
   acting,
   error,
+  unavailable = false,
   onGenerate,
   onApprove,
   onEdit,
@@ -33,6 +34,7 @@ export function AIDraftCard({
   generating: boolean;
   acting: boolean;
   error: string | null;
+  unavailable?: boolean;
   onGenerate: () => void;
   onApprove: () => void;
   onEdit: () => void;
@@ -71,7 +73,11 @@ export function AIDraftCard({
           className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
         >
           <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-          {generating ? 'Generating draft…' : 'Generate AI Draft'}
+          {generating
+            ? 'Generating draft…'
+            : unavailable
+              ? 'Retry AI Draft'
+              : 'Generate AI Draft'}
         </button>
         {draft ? <DraftStatusBadge status={draft.status} /> : null}
       </div>
@@ -85,7 +91,12 @@ export function AIDraftCard({
         </p>
       ) : null}
 
-      {!draft ? (
+      {unavailable ? (
+        <p className="text-sm text-[var(--text-secondary)]">
+          AI draft unavailable. Reply manually or retry. Nothing is sent to the
+          customer until you write and send a reply.
+        </p>
+      ) : !draft ? (
         <p className="text-sm text-[var(--text-secondary)]">
           Generate a draft to review citations, confidence, and a suggested reply.
           Nothing is sent until you approve it.
