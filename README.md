@@ -1,5 +1,7 @@
 # ResolveAI
 
+**Live demo:** [https://resolveai-liard.vercel.app/](https://resolveai-liard.vercel.app/) — open `/login` and use **Sign in as Demo Customer** or **Sign in as Demo Agent**. The API is on Render's free tier, so the first request after idle may be slow.
+
 ResolveAI is a real-time customer support inbox where agents review **human-approved AI replies**. Customers chat live, retrieval-augmented drafts stay grounded in a knowledge base, and a built-in eval suite scores those drafts against golden support questions.
 
 Human-in-the-loop review matters because a support reply is a customer-facing action: citations, confidence, refusal, and stale-draft checks keep a person in control. Evals matter because prompt or model changes can silently hurt groundedness, citation accuracy, or refusal behavior.
