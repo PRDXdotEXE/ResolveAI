@@ -113,26 +113,13 @@ export function inboxDraftArea(input: {
     return { visible: false, draft: null };
   }
 
-  const turnDrafts = input.drafts.filter(
-    (draft) => draft.triggerMessageId === last.id,
-  );
-  const pending = turnDrafts.find((draft) => draft.status === 'PENDING') ?? null;
+  const pending =
+    input.drafts.find(
+      (draft) =>
+        draft.triggerMessageId === last.id && draft.status === 'PENDING',
+    ) ?? null;
 
-  if (pending) {
-    return { visible: true, draft: pending };
-  }
-
-  const reviewed = turnDrafts.some(
-    (draft) =>
-      draft.status === 'APPROVED' ||
-      draft.status === 'EDITED' ||
-      draft.status === 'REJECTED',
-  );
-  if (reviewed) {
-    return { visible: false, draft: null };
-  }
-
-  return { visible: true, draft: null };
+  return { visible: true, draft: pending };
 }
 
 export function upsertDraft(drafts: AiDraft[], draft: AiDraft): AiDraft[] {
