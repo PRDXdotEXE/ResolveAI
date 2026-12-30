@@ -31,7 +31,6 @@ export function AuthPanel({
 
   useEffect(() => {
     if (!pending) {
-      setSlow(false);
       return;
     }
     const timer = window.setTimeout(() => setSlow(true), 1200);
@@ -49,6 +48,7 @@ export function AuthPanel({
       setError(parsed.error.issues[0]?.message ?? 'Check the form and try again.');
       return;
     }
+    setSlow(false);
     setPending('form');
     try {
       if (tab === 'register') {
@@ -60,11 +60,13 @@ export function AuthPanel({
       setError(userFacingError(caught));
     } finally {
       setPending(null);
+      setSlow(false);
     }
   }
 
   async function signInDemo(kind: 'customer' | 'agent') {
     setError(null);
+    setSlow(false);
     setPending(kind);
     try {
       await loginDemo({ role: kind === 'customer' ? 'CUSTOMER' : 'AGENT' });
@@ -72,6 +74,7 @@ export function AuthPanel({
       setError(userFacingError(caught));
     } finally {
       setPending(null);
+      setSlow(false);
     }
   }
 
