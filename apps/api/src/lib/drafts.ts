@@ -86,6 +86,16 @@ export async function generateConversationDraft(
 
   await markPendingDraftsStale(db, conversation.id, io);
 
+  const customerMessagesNow = await db.message.findMany({
+    where: {
+      conversationId: conversation.id,
+      senderId: conversation.customerId,
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  const latestCustomerNow = customerMessagesNow[customerMessagesNow.length - 1];
+  const outdated = latestCustomerNow?.id !== latestCustomer.id;
+
   const created = await db.aiDraft.create({
     data: {
       conversationId: conversation.id,
@@ -94,7 +104,7 @@ export async function generateConversationDraft(
       citations: grounded.citations as Prisma.InputJsonValue,
       grounded: grounded.grounded,
       refusalReason: grounded.refusalReason,
-      status: 'PENDING',
+      status: outdated ? 'STALE' : 'PENDING',
       latencyMs,
       tokenCost,
       confidence: grounded.confidence,
@@ -109,6 +119,8 @@ export async function generateConversationDraft(
   const draft = serializeDraft(stored);
   if (draft.status === 'PENDING') {
     emitDraftReady(io, draft);
+  } else if (draft.status === 'STALE') {
+    emitDraftStale(io, conversation.id, [draft]);
   }
   return draft;
 }

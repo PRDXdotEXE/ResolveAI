@@ -45,3 +45,19 @@ export async function loadConversationForUser(
 export function canAccessAgentsRoom(role: UserRole): boolean {
   return role === 'AGENT' || role === 'ADMIN';
 }
+
+export async function withLockedConversation<T>(
+  db: PrismaClient,
+  conversationId: string,
+  work: (tx: PrismaClient) => Promise<T>,
+): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT id
+      FROM "Conversation"
+      WHERE id = ${conversationId}
+      FOR UPDATE
+    `;
+    return work(tx as PrismaClient);
+  });
+}

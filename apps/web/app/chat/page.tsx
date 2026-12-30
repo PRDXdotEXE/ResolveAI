@@ -172,6 +172,17 @@ export default function CustomerChatPage() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
+      setSelectedId(null);
+      setConversations([]);
+      setMessages([]);
+      setPreviews({});
+      setDraft('');
+      setNextCursor(null);
+    });
+  }, [user?.id]);
+
+  useEffect(() => {
     if (!(token && user?.role === 'CUSTOMER')) {
       return;
     }
@@ -280,10 +291,19 @@ export default function CustomerChatPage() {
       }
     };
 
+    const onConversationUpdated = ({
+      conversation,
+    }: {
+      conversation: Conversation;
+    }) => {
+      setConversations((current) => upsertConversation(current, conversation));
+    };
+
     socket.on('message:new', onNew);
     socket.on('typing:start', onTypingStart);
     socket.on('typing:stop', onTypingStop);
     socket.on('messages:read_receipt', onRead);
+    socket.on('conversation:updated', onConversationUpdated);
 
     const onReconnect = () => {
       void attach();
@@ -296,6 +316,7 @@ export default function CustomerChatPage() {
       socket.off('typing:start', onTypingStart);
       socket.off('typing:stop', onTypingStop);
       socket.off('messages:read_receipt', onRead);
+      socket.off('conversation:updated', onConversationUpdated);
       socket.off('connect', onReconnect);
     };
     // Re-bind when the selected conversation or socket identity changes.

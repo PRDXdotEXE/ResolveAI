@@ -905,6 +905,8 @@ app.patch('/api/conversations/:id/status', (req, res) => {
   }
   conversation.status = status;
   conversation.updatedAt = nowIso();
+  io.to(`conv:${conversation.id}`).emit('conversation:updated', { conversation });
+  io.to('agents').emit('conversation:updated', { conversation });
   res.status(200).json({ conversation });
 });
 
