@@ -80,4 +80,36 @@ describe('AIDraftCard', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText('Edited reply')).toBeNull();
   });
+
+  it('asks for a reject reason before calling onReject', async () => {
+    const onReject = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AIDraftCard
+        draft={draft}
+        generating={false}
+        acting={false}
+        error={null}
+        onGenerate={() => undefined}
+        onApprove={() => undefined}
+        onEdit={() => undefined}
+        onReject={onReject}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(onReject).not.toHaveBeenCalled();
+    expect(screen.getByText('Why are you rejecting this draft?')).toBeVisible();
+
+    expect(screen.getByRole('button', { name: 'Wrong info' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Wrong tone' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Missing info' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Too long' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Policy issue' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Other' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Wrong tone' }));
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onReject).toHaveBeenCalledWith('Wrong tone');
+  });
 });
