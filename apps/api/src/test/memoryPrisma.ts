@@ -733,12 +733,39 @@ export function createMemoryPrisma(): MemoryPrisma {
         return null;
       },
       findMany: async ({
+        where,
         orderBy,
+        take,
       }: {
+        where?: {
+          category?: ReplyExampleRecord['category'];
+          outcome?: ReplyExampleRecord['outcome'];
+          active?: boolean;
+          AND?: Array<Record<string, unknown>>;
+          OR?: Array<{
+            createdAt?: Date | { lt?: Date };
+            id?: string | { lt?: string };
+          }>;
+        };
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
-      } = {}): Promise<ReplyExampleRecord[]> => {
+        take?: number;
+      } = {}): Promise<
+        Array<ReplyExampleRecord & { draft: { draftText: string } }>
+      > => {
         const createdAtDir = orderBy?.[0]?.createdAt ?? 'desc';
-        return sortByCreatedAt(replyExamples, createdAtDir);
+        let rows = sortByCreatedAt(replyExamples, createdAtDir).filter((row) =>
+          matchesReplyExample(row, where),
+        );
+        if (typeof take === 'number') {
+          rows = rows.slice(0, take);
+        }
+        return rows.map((row) => ({
+          ...row,
+          draft: {
+            draftText:
+              drafts.find((draft) => draft.id === row.draftId)?.draftText ?? '',
+          },
+        }));
       },
       upsert: async ({
         where,
@@ -784,13 +811,20 @@ export function createMemoryPrisma(): MemoryPrisma {
       }: {
         where: { id: string };
         data: Partial<ReplyExampleRecord>;
-      }): Promise<ReplyExampleRecord> => {
+        include?: { draft?: { select?: { draftText?: boolean } } };
+      }): Promise<ReplyExampleRecord & { draft: { draftText: string } }> => {
         const row = replyExamples.find((example) => example.id === where.id);
         if (!row) {
           throw notFoundError('ReplyExample');
         }
         Object.assign(row, data);
-        return row;
+        return {
+          ...row,
+          draft: {
+            draftText:
+              drafts.find((draft) => draft.id === row.draftId)?.draftText ?? '',
+          },
+        };
       },
     },
     evalCase: {
@@ -1168,6 +1202,60 @@ function applyCursor<T extends { id: string }>(
     throw notFoundError('Cursor');
   }
   return rows.slice(index + (skip ?? 0));
+}
+
+function matchesReplyExample(
+  row: ReplyExampleRecord,
+  where?: {
+    category?: ReplyExampleRecord['category'];
+    outcome?: ReplyExampleRecord['outcome'];
+    active?: boolean;
+    AND?: Array<Record<string, unknown>>;
+    OR?: Array<{
+      createdAt?: Date | { lt?: Date };
+      id?: string | { lt?: string };
+    }>;
+  },
+): boolean {
+  if (!where) {
+    return true;
+  }
+  if (where.AND && !where.AND.every((clause) => matchesReplyExample(row, clause as typeof where))) {
+    return false;
+  }
+  if (where.OR) {
+    const matched = where.OR.some((clause) => {
+      if (clause.createdAt instanceof Date && clause.id && typeof clause.id === 'object') {
+        return (
+          row.createdAt.getTime() === clause.createdAt.getTime() &&
+          typeof clause.id.lt === 'string' &&
+          row.id < clause.id.lt
+        );
+      }
+      if (
+        clause.createdAt &&
+        typeof clause.createdAt === 'object' &&
+        !(clause.createdAt instanceof Date) &&
+        clause.createdAt.lt
+      ) {
+        return row.createdAt < clause.createdAt.lt;
+      }
+      return false;
+    });
+    if (!matched) {
+      return false;
+    }
+  }
+  if (where.category && row.category !== where.category) {
+    return false;
+  }
+  if (where.outcome && row.outcome !== where.outcome) {
+    return false;
+  }
+  if (where.active !== undefined && row.active !== where.active) {
+    return false;
+  }
+  return true;
 }
 
 function uniqueError(target: string): UniqueConstraintError {

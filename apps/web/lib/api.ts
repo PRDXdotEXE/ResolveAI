@@ -13,6 +13,9 @@ import {
   KbDocumentListResponseSchema,
   MeResponseSchema,
   RejectDraftResponseSchema,
+  LearningInsightsResponseSchema,
+  ReplyExampleListResponseSchema,
+  UpdateReplyExampleResponseSchema,
   UpdateConversationStatusResponseSchema,
   CreateEvalCaseResponseSchema,
   CreateEvalRunResponseSchema,
@@ -45,6 +48,12 @@ import {
   type RegisterRequest,
   type RejectDraftRequest,
   type RejectDraftResponse,
+  type LearningInsightsResponse,
+  type LearningRange,
+  type ReplyExampleListQuery,
+  type ReplyExampleListResponse,
+  type UpdateReplyExampleRequest,
+  type UpdateReplyExampleResponse,
   type UpdateConversationStatusResponse,
   type CreateEvalCaseRequest,
   type CreateEvalCaseResponse,
@@ -399,6 +408,48 @@ export const api = {
         token,
         body: input,
       });
+    },
+  },
+  learning: {
+    insights(
+      token: string,
+      range: LearningRange = '30d',
+    ): Promise<LearningInsightsResponse> {
+      return request('/api/learning/insights', LearningInsightsResponseSchema, {
+        token,
+        query: { range },
+      });
+    },
+    examples(
+      token: string,
+      query: Partial<ReplyExampleListQuery> = {},
+    ): Promise<ReplyExampleListResponse> {
+      return request('/api/learning/examples', ReplyExampleListResponseSchema, {
+        token,
+        query: {
+          cursor: query.cursor,
+          limit: query.limit,
+          category: query.category,
+          outcome: query.outcome,
+          active:
+            query.active === undefined ? undefined : query.active ? 'true' : 'false',
+        },
+      });
+    },
+    updateExample(
+      token: string,
+      exampleId: string,
+      input: UpdateReplyExampleRequest,
+    ): Promise<UpdateReplyExampleResponse> {
+      return request(
+        `/api/learning/examples/${exampleId}`,
+        UpdateReplyExampleResponseSchema,
+        {
+          method: 'PATCH',
+          token,
+          body: input,
+        },
+      );
     },
   },
   evals: {

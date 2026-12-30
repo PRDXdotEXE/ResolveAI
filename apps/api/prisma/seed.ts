@@ -597,7 +597,8 @@ async function seedReplyExamples(customerId: string, agentId: string): Promise<v
 
     const changeRatio =
       sample.outcome === 'APPROVED' ? 0 : sample.outcome === 'REJECTED' ? 1 : 0.45;
-    const labeledAt = new Date('2026-12-20T12:05:00.000Z');
+    const dayOffset = DEMO_REPLY_EXAMPLES.findIndex((row) => row.id === sample.id);
+    const labeledAt = new Date(Date.UTC(2026, 11, 11 + dayOffset, 12, 5, 0));
     const example = await prisma.replyExample.upsert({
       where: { id: sample.id },
       update: {
@@ -612,6 +613,7 @@ async function seedReplyExamples(customerId: string, agentId: string): Promise<v
         changeRatio,
         active: true,
         labeledAt,
+        createdAt: labeledAt,
       },
       create: {
         id: sample.id,
@@ -626,6 +628,7 @@ async function seedReplyExamples(customerId: string, agentId: string): Promise<v
         changeRatio,
         active: true,
         labeledAt,
+        createdAt: labeledAt,
       },
     });
 

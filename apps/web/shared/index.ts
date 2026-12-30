@@ -66,6 +66,10 @@ export {
   ReplyExampleListResponseSchema,
   UpdateReplyExampleRequestSchema,
   UpdateReplyExampleResponseSchema,
+  LearningRangeSchema,
+  LearningInsightsQuerySchema,
+  LearningInsightsSchema,
+  LearningInsightsResponseSchema,
   type HealthOkResponse,
   type HealthErrorResponse,
   type HealthResponse,
@@ -133,6 +137,10 @@ export {
   type ReplyExampleListResponse,
   type UpdateReplyExampleRequest,
   type UpdateReplyExampleResponse,
+  type LearningRange,
+  type LearningInsightsQuery,
+  type LearningInsights,
+  type LearningInsightsResponse,
 } from './schemas';
 
 export {

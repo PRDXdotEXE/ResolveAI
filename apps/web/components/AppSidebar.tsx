@@ -11,6 +11,7 @@ import {
   LogOut,
   MessagesSquare,
   Settings,
+  GraduationCap,
   Sparkles,
   UserRound,
   Users,
@@ -67,6 +68,7 @@ const knowledge: NavItem[] = [
 const intelligence: NavItem[] = [
   { href: '/evals', label: 'Evaluations', icon: Sparkles, queue: null },
   { href: '/analytics', label: 'Analytics', icon: BarChart3, queue: null },
+  { href: '/learning', label: 'Learning', icon: GraduationCap, queue: null },
 ];
 
 const management: NavItem[] = [
