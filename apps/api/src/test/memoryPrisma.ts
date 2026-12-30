@@ -51,6 +51,7 @@ export type AiDraftRecord = {
   needsHuman: boolean;
   generationMeta: unknown;
   editSummary: unknown;
+  rejectReason: string | null;
   reviewedById: string | null;
   reviewedAt: Date | null;
   createdAt: Date;
@@ -107,6 +108,30 @@ export type EvalRunRecord = {
   completedAt: Date | null;
 };
 
+export type ReplyExampleRecord = {
+  id: string;
+  draftId: string;
+  conversationId: string;
+  customerMessage: string;
+  sentReply: string | null;
+  outcome: 'APPROVED' | 'EDITED' | 'REJECTED';
+  category:
+    | 'TONE'
+    | 'WRONG_FACT'
+    | 'MISSING_INFO'
+    | 'TOO_LONG'
+    | 'POLICY'
+    | 'FORMATTING'
+    | 'NONE';
+  lesson: string | null;
+  rejectReason: string | null;
+  changeRatio: number;
+  questionEmbedding: number[] | null;
+  active: boolean;
+  labeledAt: Date;
+  createdAt: Date;
+};
+
 export type EvalCaseResultRecord = {
   id: string;
   runId: string;
@@ -147,6 +172,7 @@ export type MemoryPrisma = PrismaClient & {
   __evalCases: EvalCaseRecord[];
   __evalRuns: EvalRunRecord[];
   __evalCaseResults: EvalCaseResultRecord[];
+  __replyExamples: ReplyExampleRecord[];
   searchSimilarChunks: (
     embedding: number[],
     topK: number,
@@ -170,6 +196,7 @@ export function createMemoryPrisma(): MemoryPrisma {
   const evalCases: EvalCaseRecord[] = [];
   const evalRuns: EvalRunRecord[] = [];
   const evalCaseResults: EvalCaseResultRecord[] = [];
+  const replyExamples: ReplyExampleRecord[] = [];
   let sequence = 0;
   let clock = Date.now();
 
@@ -193,6 +220,7 @@ export function createMemoryPrisma(): MemoryPrisma {
     __evalCases: evalCases,
     __evalRuns: evalRuns,
     __evalCaseResults: evalCaseResults,
+    __replyExamples: replyExamples,
     $queryRaw: async () => [{ extname: 'vector' }],
     $executeRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join(' ');
@@ -202,6 +230,15 @@ export function createMemoryPrisma(): MemoryPrisma {
         const chunk = kbChunks.find((row) => row.id === chunkId);
         if (chunk && vector) {
           chunk.embedding = vector;
+          return 1;
+        }
+      }
+      if (sql.includes('ReplyExample') && sql.includes('questionEmbedding')) {
+        const vector = parseVectorLiteral(values[0]);
+        const exampleId = typeof values[1] === 'string' ? values[1] : null;
+        const example = replyExamples.find((row) => row.id === exampleId);
+        if (example && vector) {
+          example.questionEmbedding = vector;
           return 1;
         }
       }
@@ -599,6 +636,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           needsHuman: data.needsHuman ?? false,
           generationMeta: data.generationMeta ?? null,
           editSummary: data.editSummary ?? null,
+          rejectReason: null,
           reviewedById: null,
           reviewedAt: null,
           createdAt: now(),
@@ -678,6 +716,81 @@ export function createMemoryPrisma(): MemoryPrisma {
           count += 1;
         }
         return { count };
+      },
+    },
+    replyExample: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { id?: string; draftId?: string };
+      }): Promise<ReplyExampleRecord | null> => {
+        if (where.id) {
+          return replyExamples.find((row) => row.id === where.id) ?? null;
+        }
+        if (where.draftId) {
+          return replyExamples.find((row) => row.draftId === where.draftId) ?? null;
+        }
+        return null;
+      },
+      findMany: async ({
+        orderBy,
+      }: {
+        orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+      } = {}): Promise<ReplyExampleRecord[]> => {
+        const createdAtDir = orderBy?.[0]?.createdAt ?? 'desc';
+        return sortByCreatedAt(replyExamples, createdAtDir);
+      },
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { draftId: string };
+        create: Omit<ReplyExampleRecord, 'id' | 'createdAt' | 'questionEmbedding'> & {
+          id?: string;
+        };
+        update: Partial<ReplyExampleRecord>;
+      }): Promise<ReplyExampleRecord> => {
+        const existing = replyExamples.find((row) => row.draftId === where.draftId);
+        if (existing) {
+          Object.assign(existing, update);
+          return existing;
+        }
+        if (replyExamples.some((row) => row.draftId === create.draftId)) {
+          throw uniqueError('ReplyExample.draftId');
+        }
+        const row: ReplyExampleRecord = {
+          id: create.id ?? nextId('example'),
+          draftId: create.draftId,
+          conversationId: create.conversationId,
+          customerMessage: create.customerMessage,
+          sentReply: create.sentReply ?? null,
+          outcome: create.outcome,
+          category: create.category,
+          lesson: create.lesson ?? null,
+          rejectReason: create.rejectReason ?? null,
+          changeRatio: create.changeRatio,
+          questionEmbedding: null,
+          active: create.active ?? true,
+          labeledAt: create.labeledAt,
+          createdAt: now(),
+        };
+        replyExamples.push(row);
+        return row;
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: Partial<ReplyExampleRecord>;
+      }): Promise<ReplyExampleRecord> => {
+        const row = replyExamples.find((example) => example.id === where.id);
+        if (!row) {
+          throw notFoundError('ReplyExample');
+        }
+        Object.assign(row, data);
+        return row;
       },
     },
     evalCase: {

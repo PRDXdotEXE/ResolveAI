@@ -298,6 +298,16 @@ export const EditAndSendDraftRequestSchema = z.object({
 });
 export type EditAndSendDraftRequest = z.infer<typeof EditAndSendDraftRequestSchema>;
 
+export const RejectReasonPresetSchema = z.enum([
+  'Wrong info',
+  'Wrong tone',
+  'Missing info',
+  'Too long',
+  'Policy issue',
+  'Other',
+]);
+export type RejectReasonPreset = z.infer<typeof RejectReasonPresetSchema>;
+
 export const RejectDraftRequestSchema = z.object({
   reason: userFacingString().trim().min(1).max(500).optional(),
 });
@@ -448,3 +458,65 @@ export const EvalJudgeOutputSchema = z.object({
   judgeReasoning: userFacingString().trim().min(1).max(2_000),
 });
 export type EvalJudgeOutput = z.infer<typeof EvalJudgeOutputSchema>;
+
+export const ReplyExampleOutcomeSchema = z.enum(['APPROVED', 'EDITED', 'REJECTED']);
+export type ReplyExampleOutcome = z.infer<typeof ReplyExampleOutcomeSchema>;
+
+export const ReplyExampleCategorySchema = z.enum([
+  'TONE',
+  'WRONG_FACT',
+  'MISSING_INFO',
+  'TOO_LONG',
+  'POLICY',
+  'FORMATTING',
+  'NONE',
+]);
+export type ReplyExampleCategory = z.infer<typeof ReplyExampleCategorySchema>;
+
+export const GeminiReplyLabelOutputSchema = z.object({
+  category: ReplyExampleCategorySchema,
+  lesson: userFacingString().trim().min(1).max(280).nullable().optional(),
+});
+export type GeminiReplyLabelOutput = z.infer<typeof GeminiReplyLabelOutputSchema>;
+
+export const ReplyExampleSchema = z.object({
+  id: z.string(),
+  draftId: z.string(),
+  conversationId: z.string(),
+  customerMessage: z.string(),
+  sentReply: z.string().nullable(),
+  outcome: ReplyExampleOutcomeSchema,
+  category: ReplyExampleCategorySchema,
+  lesson: z.string().nullable(),
+  rejectReason: z.string().nullable(),
+  changeRatio: z.number().min(0).max(1),
+  active: z.boolean(),
+  labeledAt: z.string(),
+  createdAt: z.string(),
+});
+export type ReplyExample = z.infer<typeof ReplyExampleSchema>;
+
+export const ReplyExampleListQuerySchema = PaginationQuerySchema;
+export type ReplyExampleListQuery = z.infer<typeof ReplyExampleListQuerySchema>;
+
+export const ReplyExampleListResponseSchema = z.object({
+  examples: z.array(ReplyExampleSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ReplyExampleListResponse = z.infer<typeof ReplyExampleListResponseSchema>;
+
+export const UpdateReplyExampleRequestSchema = z
+  .object({
+    active: z.boolean(),
+  })
+  .strict();
+export type UpdateReplyExampleRequest = z.infer<
+  typeof UpdateReplyExampleRequestSchema
+>;
+
+export const UpdateReplyExampleResponseSchema = z.object({
+  example: ReplyExampleSchema,
+});
+export type UpdateReplyExampleResponse = z.infer<
+  typeof UpdateReplyExampleResponseSchema
+>;

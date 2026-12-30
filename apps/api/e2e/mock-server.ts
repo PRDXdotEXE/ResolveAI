@@ -778,6 +778,9 @@ app.post('/api/drafts/:id/reject', (req, res) => {
     return;
   }
   draft.status = 'REJECTED';
+  if (typeof req.body?.reason === 'string' && req.body.reason.trim()) {
+    draft.refusalReason = req.body.reason.trim();
+  }
   draft.reviewedById = user.id;
   draft.reviewedAt = nowIso();
   res.status(200).json({ draft });

@@ -32,6 +32,22 @@ enum AiDraftStatus {
   STALE
 }
 
+enum ReplyExampleOutcome {
+  APPROVED
+  EDITED
+  REJECTED
+}
+
+enum ReplyExampleCategory {
+  TONE
+  WRONG_FACT
+  MISSING_INFO
+  TOO_LONG
+  POLICY
+  FORMATTING
+  NONE
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -99,12 +115,35 @@ model AiDraft {
   needsHuman       Boolean       @default(false)
   generationMeta   Json?
   editSummary      Json?
+  rejectReason     String?
   reviewedById     String?
   reviewedBy       User?         @relation("DraftReviewer", fields: [reviewedById], references: [id])
   reviewedAt       DateTime?
   createdAt        DateTime      @default(now())
+  replyExample     ReplyExample?
 
   @@index([conversationId, createdAt])
+}
+
+model ReplyExample {
+  id                 String                 @id @default(cuid())
+  draftId            String                 @unique
+  draft              AiDraft                @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  conversationId     String
+  customerMessage    String
+  sentReply          String?
+  outcome            ReplyExampleOutcome
+  category           ReplyExampleCategory
+  lesson             String?
+  rejectReason       String?
+  changeRatio        Float
+  questionEmbedding  Unsupported("vector(768)")?
+  active             Boolean                @default(true)
+  labeledAt          DateTime
+  createdAt          DateTime               @default(now())
+
+  @@index([createdAt, id])
+  @@index([active, createdAt])
 }
 
 model KbDocument {

@@ -1,8 +1,13 @@
 'use client';
 
 import { AlertTriangle, Sparkles } from 'lucide-react';
-import { useState } from 'react';
-import type { AiDraft, DraftCitation } from '@resolveai/shared';
+import { useEffect, useRef, useState } from 'react';
+import {
+  RejectReasonPresetSchema,
+  type AiDraft,
+  type DraftCitation,
+  type RejectReasonPreset,
+} from '@resolveai/shared';
 import {
   citationChipLabel,
   formatDraftCitationMarkers,
@@ -31,10 +36,18 @@ export function AIDraftCard({
   onGenerate: () => void;
   onApprove: () => void;
   onEdit: () => void;
-  onReject: () => void;
+  onReject: (reason: RejectReasonPreset) => void;
   onOpenCitation?: (citation: DraftCitation) => void;
 }) {
   const [localCitation, setLocalCitation] = useState<DraftCitation | null>(null);
+  const [pickingRejectReason, setPickingRejectReason] = useState(false);
+  const rejectPickerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (pickingRejectReason) {
+      rejectPickerRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [pickingRejectReason]);
   const reviewable = canReviewDraft(draft);
   const percent = confidencePercent(draft?.confidence ?? null);
   const busy = generating || acting;
@@ -43,7 +56,13 @@ export function AIDraftCard({
     : '';
 
   return (
-    <div className="max-h-[min(24rem,48%)] shrink-0 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-3">
+    <div
+      className={`shrink-0 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-3 ${
+        pickingRejectReason
+          ? 'max-h-[min(32rem,68%)]'
+          : 'max-h-[min(24rem,48%)]'
+      }`}
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
         <button
           type="button"
@@ -170,13 +189,46 @@ export function AIDraftCard({
             </button>
             <button
               type="button"
-              onClick={onReject}
+              onClick={() => setPickingRejectReason(true)}
               disabled={!reviewable || busy}
               className="h-10 rounded-md border border-[#FECACA] bg-white px-3 text-sm font-semibold text-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-50"
             >
               Reject
             </button>
           </div>
+          {pickingRejectReason ? (
+            <div
+              ref={rejectPickerRef}
+              className="mt-3 rounded-lg border border-[#FECACA] bg-white p-3"
+            >
+              <p className="text-xs font-semibold text-[var(--text)]">
+                Why are you rejecting this draft?
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {RejectReasonPresetSchema.options.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setPickingRejectReason(false);
+                      onReject(reason);
+                    }}
+                    className="rounded-full border border-[#FECACA] bg-[var(--danger-bg)] px-2.5 py-1 text-xs font-medium text-[#B91C1C] disabled:opacity-50"
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickingRejectReason(false)}
+                className="mt-2 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
         </article>
       )}
 

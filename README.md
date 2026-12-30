@@ -197,6 +197,7 @@ This repository does not publish canned benchmark numbers. Run the script agains
 - `POST /api/kb/documents` · `GET /api/kb/documents` · `DELETE /api/kb/documents/:id`
 - `POST /api/conversations/:id/draft` · `GET /api/conversations/:id/drafts`
 - `POST /api/drafts/:id/approve` · `POST /api/drafts/:id/edit-and-send` · `POST /api/drafts/:id/reject`
+- `GET /api/learning/examples` · `PATCH /api/learning/examples/:id`
 - `GET/POST /api/evals/cases` · `DELETE /api/evals/cases/:id`
 - `GET /api/evals/runs` · `GET /api/evals/runs/:id` · `POST /api/evals/runs`
 

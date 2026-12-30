@@ -3,7 +3,13 @@
 import { ChevronLeft, Filter, PanelRight, Search } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { AiDraft, Conversation, DraftCitation, Message } from '@resolveai/shared';
+import type {
+  AiDraft,
+  Conversation,
+  DraftCitation,
+  Message,
+  RejectReasonPreset,
+} from '@resolveai/shared';
 import { AIDraftCard } from '@/components/AIDraftCard';
 import { AuthPanel } from '@/components/AuthPanel';
 import { useAuth } from '@/components/AuthProvider';
@@ -571,14 +577,14 @@ function AgentInboxPage() {
     setEditingDraftId(draftArea.draft.id);
   }
 
-  async function handleReject() {
+  async function handleReject(reason: RejectReasonPreset) {
     if (!token || !draftArea.draft || acting) {
       return;
     }
     setActing(true);
     setDraftError(null);
     try {
-      const result = await api.drafts.reject(token, draftArea.draft.id);
+      const result = await api.drafts.reject(token, draftArea.draft.id, { reason });
       setDrafts((current) => upsertDraft(current, result.draft));
       setEditingDraftId(null);
       setComposer('');
@@ -857,7 +863,7 @@ function AgentInboxPage() {
                 onGenerate={() => void handleGenerate()}
                 onApprove={() => void handleApprove()}
                 onEdit={handleEdit}
-                onReject={() => void handleReject()}
+                onReject={(reason) => void handleReject(reason)}
                 onOpenCitation={setCitation}
               />
             ) : draftError ? (

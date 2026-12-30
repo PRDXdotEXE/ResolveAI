@@ -172,6 +172,7 @@ export async function rejectDraft(
   const updated = await claimPendingDraft(db, draft.id, {
     status: 'REJECTED',
     refusalReason: input.reason ?? draft.refusalReason,
+    rejectReason: input.reason ?? null,
     reviewedById: user.id,
     reviewedAt: new Date(),
   });
@@ -220,6 +221,7 @@ async function claimPendingDraft(
     finalText?: string;
     editSummary?: Prisma.InputJsonValue | typeof Prisma.JsonNull;
     refusalReason?: string | null;
+    rejectReason?: string | null;
     reviewedById: string;
     reviewedAt: Date;
   },
