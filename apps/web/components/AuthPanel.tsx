@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { LoginRequestSchema, RegisterRequestSchema } from '@resolveai/shared';
 import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
@@ -27,6 +27,16 @@ export function AuthPanel({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<'form' | 'customer' | 'agent' | null>(null);
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (!pending) {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -102,6 +112,12 @@ export function AuthPanel({
           </p>
         </div>
       </div>
+
+      {slow ? (
+        <p className="mt-4 rounded-lg bg-[var(--surface-secondary)] px-3 py-2 text-sm text-[var(--text-secondary)]">
+          Waking server, this can take up to a minute on the free tier.
+        </p>
+      ) : null}
 
       <div className="mt-6 flex rounded-lg bg-[var(--surface-secondary)] p-1">
         <button

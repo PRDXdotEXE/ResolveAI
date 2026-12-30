@@ -18,8 +18,10 @@ export default function LoginPage() {
 
   if (loading || user) {
     return (
-      <main className="grid min-h-screen place-items-center bg-white text-sm text-[var(--text-secondary)]">
-        {loading ? 'Checking your session…' : 'Redirecting…'}
+      <main className="grid min-h-screen place-items-center bg-white px-6 text-center text-sm text-[var(--text-secondary)]">
+        {loading
+          ? 'Checking your session… If the API is asleep, this can take up to a minute on the free tier.'
+          : 'Redirecting…'}
       </main>
     );
   }

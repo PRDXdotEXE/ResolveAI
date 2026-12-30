@@ -15,7 +15,7 @@ import type {
   PublicUser,
   RegisterRequest,
 } from '@resolveai/shared';
-import { api } from '@/lib/api';
+import { api, warmApi } from '@/lib/api';
 import {
   clearStoredToken,
   readStoredToken,
@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    warmApi();
 
     async function restoreSession() {
       const stored = readStoredToken();
@@ -148,7 +149,7 @@ async function restoreCurrentUser(token: string) {
       if (isApiClientError(error) && error.status === 401) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
     }
   }
   throw lastError;
