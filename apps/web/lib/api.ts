@@ -65,6 +65,48 @@ type RequestOptions = {
   allowStatuses?: number[];
 };
 
+const WAKE_RETRY_DELAYS_MS = [400, 800, 1600, 3200, 5000, 8000, 8000, 8000];
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function isTransientWakeFailure(status: number): boolean {
+  return status === 502 || status === 504;
+}
+
+async function fetchWithWakeRetry(
+  url: URL,
+  init: RequestInit,
+): Promise<Response> {
+  for (let attempt = 0; attempt <= WAKE_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      const response = await fetch(url, init);
+      if (
+        isTransientWakeFailure(response.status) &&
+        attempt < WAKE_RETRY_DELAYS_MS.length
+      ) {
+        await delay(WAKE_RETRY_DELAYS_MS[attempt] ?? 8000);
+        continue;
+      }
+      return response;
+    } catch {
+      if (attempt < WAKE_RETRY_DELAYS_MS.length) {
+        await delay(WAKE_RETRY_DELAYS_MS[attempt] ?? 8000);
+        continue;
+      }
+    }
+  }
+
+  throw new ApiClientError(
+    0,
+    'NETWORK_ERROR',
+    'Could not reach the ResolveAI API. Check that the server is running.',
+  );
+}
+
 async function request<T>(
   path: string,
   schema: { parse: (value: unknown) => T } | null,
@@ -79,24 +121,15 @@ async function request<T>(
     }
   }
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: options.method ?? 'GET',
-      headers: {
-        Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
-  } catch {
-    throw new ApiClientError(
-      0,
-      'NETWORK_ERROR',
-      'Could not reach the ResolveAI API. Check that the server is running.',
-    );
-  }
+  const response = await fetchWithWakeRetry(url, {
+    method: options.method ?? 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
 
   if (response.status === 204) {
     return undefined as T;

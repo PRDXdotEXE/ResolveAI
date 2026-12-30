@@ -10,6 +10,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createConversationsRouter } from './routes/conversations.js';
 import { createDraftsRouter } from './routes/drafts.js';
 import { createEvalsRouter } from './routes/evals.js';
+import { readWebOrigins } from './lib/webOrigins.js';
 import { createHealthRouter } from './routes/health.js';
 import { createKbRouter } from './routes/kb.js';
 
@@ -22,7 +23,7 @@ export function createApp(
 
   app.use(
     cors({
-      origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+      origin: readWebOrigins(),
     }),
   );
   app.use(express.json({ limit: '1mb' }));

@@ -35,6 +35,10 @@ export function createDefaultAiRuntime(): AiRuntime {
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
+    // Local/dev and Cloud Agents run offline with the deterministic fake runtime.
+    if (process.env.NODE_ENV !== 'production') {
+      return createFakeAiRuntime(defaults);
+    }
     return {
       ...defaults,
       llm: {

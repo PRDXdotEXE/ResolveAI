@@ -60,7 +60,9 @@ Demo accounts (password `ResolveAI-demo-1`):
 - Customer: `casey@resolveai.demo` → `/chat`
 - Agent: `alex@resolveai.demo` → `/inbox` and `/evals`
 
-`pnpm db:seed` is idempotent. Stop Postgres with `pnpm db:down`.
+`pnpm db:seed` is idempotent. Stop Postgres with `pnpm db:down`. Cloud Agents use native Postgres 16 + pgvector instead of Docker; see [AGENTS.md](./AGENTS.md).
+
+Leave `GEMINI_API_KEY` empty for offline local development. The API then uses the fake AI runtime. Put a real key in Cursor Cloud Agent Secrets, not in git.
 
 ## Production migrate and seed
 
@@ -96,7 +98,9 @@ This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-aw
 | `pnpm typecheck`              | Typecheck every workspace package                    |
 | `pnpm lint`                   | Lint every workspace package                         |
 | `pnpm test`                   | Run API and web Vitest suites                        |
-| `pnpm test:e2e`               | Run Playwright against a stub API by default         |
+| `pnpm verify`                 | Typecheck, lint, and unit tests                      |
+| `pnpm test:e2e` / `pnpm e2e`  | Run Playwright against a stub API by default         |
+| `pnpm db:reset`               | Drop, migrate, and seed the local database           |
 | `pnpm test:load`              | Run the Socket.IO + REST concurrency benchmark       |
 | `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres + pgvector              |
 | `pnpm db:deploy`              | Generate Prisma Client and apply migrations          |

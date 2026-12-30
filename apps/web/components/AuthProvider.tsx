@@ -22,6 +22,7 @@ import {
   writeStoredToken,
 } from '@/lib/auth-storage';
 import { isApiClientError, userFacingError } from '@/lib/errors';
+import { wakeApi } from '@/lib/wake-api';
 
 type AuthContextValue = {
   user: PublicUser | null;
@@ -49,10 +50,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setLoading(false);
         }
+        void wakeApi();
         return;
       }
 
       try {
+        await wakeApi();
         const me = await restoreCurrentUser(stored);
         if (!cancelled) {
           setToken(stored);

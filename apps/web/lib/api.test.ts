@@ -78,6 +78,29 @@ describe('typed API client', () => {
     expect(result.cases[0]?.expectedDocTitle).toBe('Refund Policy');
   });
 
+  it('retries a 502 while the API is waking and then logs in', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          token: 'jwt-token',
+          user: {
+            id: 'u1',
+            email: 'casey@resolveai.demo',
+            name: 'Casey Customer',
+            role: 'CUSTOMER',
+            createdAt: '2026-12-27T10:00:00.000Z',
+          },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await api.auth.demoLogin({ role: 'CUSTOMER' });
+    expect(result.user.email).toBe('casey@resolveai.demo');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('accepts a 503 health payload as a typed status card', async () => {
     vi.stubGlobal(
       'fetch',

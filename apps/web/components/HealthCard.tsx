@@ -6,9 +6,9 @@ import { api } from '@/lib/api';
 import { userFacingError } from '@/lib/errors';
 
 const WAKE_AFTER_MS = 1200;
-const HEALTH_TIMEOUT_MS = 8000;
-const COLD_START_RETRIES = 4;
-const RETRY_BACKOFF_MS = [800, 1600, 3200];
+const HEALTH_TIMEOUT_MS = 90_000;
+const COLD_START_RETRIES = 6;
+const RETRY_BACKOFF_MS = [800, 1600, 3200, 5000, 8000];
 
 function delay(ms: number) {
   return new Promise<void>((resolve) => {

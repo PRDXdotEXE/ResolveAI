@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import type { PrismaClient } from './generated/prisma/client.js';
 import { prisma } from './lib/prisma.js';
 import { createDefaultAiRuntime } from './lib/rag/runtime.js';
+import { readWebOrigins } from './lib/webOrigins.js';
 import type { AiRuntime } from './lib/rag/types.js';
 import { createApp } from './app.js';
 import type { InboxServer } from './realtime/emit.js';
@@ -23,7 +24,7 @@ export function createRealtimeServer(
   const httpServer = createServer(app);
   const io = createInboxServer(
     httpServer,
-    process.env.WEB_ORIGIN ?? 'http://localhost:3000',
+    readWebOrigins(),
   );
   ioHolder.current = io;
   attachSocketServer(io, db);

@@ -379,7 +379,7 @@ function toSocketError(error: unknown): SocketError {
 
 export function createInboxServer(
   httpServer: HttpServer,
-  corsOrigin: string,
+  corsOrigin: string | string[],
 ): InboxServer {
   return new Server(httpServer, {
     cors: { origin: corsOrigin },

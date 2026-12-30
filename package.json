@@ -12,12 +12,15 @@
     "typecheck": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api prisma:generate && pnpm -r typecheck",
     "test": "pnpm --filter @resolveai/shared build && pnpm --filter @resolveai/api test && pnpm --filter @resolveai/web test",
     "test:e2e": "playwright test",
+    "e2e": "pnpm test:e2e",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test",
     "test:load": "pnpm --filter @resolveai/api test:load",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @resolveai/api prisma:migrate",
     "db:deploy": "pnpm --filter @resolveai/api db:deploy",
     "db:seed": "pnpm --filter @resolveai/api db:seed",
+    "db:reset": "bash scripts/db-reset.sh",
     "format": "prettier --write ."
   },
   "devDependencies": {

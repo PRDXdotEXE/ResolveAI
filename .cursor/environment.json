@@ -1,0 +1,23 @@
+{
+  "name": "ResolveAI",
+  "user": "ubuntu",
+  "baseInstall": "bash /agent/repos/ResolveAI/.cursor/base-install.sh",
+  "install": "[ ! -d '/agent/repos/ResolveAI' ] || cd '/agent/repos/ResolveAI' || exit $?\nbash .cursor/install.sh",
+  "start": "[ ! -d '/agent/repos/ResolveAI' ] || cd '/agent/repos/ResolveAI' || exit $?\nbash .cursor/start.sh",
+  "terminals": [
+    {
+      "name": "api",
+      "command": "bash /agent/repos/ResolveAI/.cursor/dev-api.sh",
+      "description": "Express + Socket.IO API on port 4000"
+    },
+    {
+      "name": "web",
+      "command": "bash /agent/repos/ResolveAI/.cursor/dev-web.sh",
+      "description": "Next.js web app on port 3000"
+    }
+  ],
+  "ports": [
+    { "name": "web", "port": 3000 },
+    { "name": "api", "port": 4000 }
+  ]
+}

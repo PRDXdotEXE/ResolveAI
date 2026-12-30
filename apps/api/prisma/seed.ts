@@ -6,6 +6,7 @@ import { PrismaClient } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/lib/auth.js';
 import { GOLDEN_EVAL_CASES } from '../src/lib/evals/goldenCases.js';
 import { chunkText } from '../src/lib/rag/chunk.js';
+import { createFakeAiRuntime } from '../src/lib/rag/fake.js';
 import { createGeminiProviders } from '../src/lib/rag/gemini.js';
 import { toVectorLiteral } from '../src/lib/rag/similarity.js';
 
@@ -170,7 +171,11 @@ async function main(): Promise<void> {
 
 async function seedKnowledgeBase(): Promise<void> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const embeddings = apiKey ? createGeminiProviders({ apiKey }).embeddings : undefined;
+  const embeddings = apiKey
+    ? createGeminiProviders({ apiKey }).embeddings
+    : process.env.NODE_ENV === 'production'
+      ? undefined
+      : createFakeAiRuntime().embeddings;
 
   for (const sample of SAMPLE_DOCUMENTS) {
     const document = await prisma.kbDocument.upsert({

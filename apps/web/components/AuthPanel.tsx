@@ -2,10 +2,11 @@
 
 import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { LoginRequestSchema, RegisterRequestSchema } from '@resolveai/shared';
 import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
+import { wakeApi } from '@/lib/wake-api';
 import { useAuth } from './AuthProvider';
 
 type AuthTab = 'signin' | 'register';
@@ -27,6 +28,19 @@ export function AuthPanel({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<'form' | 'customer' | 'agent' | null>(null);
+  const [waking, setWaking] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    void wakeApi().finally(() => {
+      if (!cancelled) {
+        setWaking(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -72,6 +86,9 @@ export function AuthPanel({
           {title}
         </h1>
         <p className="text-sm leading-6 text-[var(--text-secondary)]">{subtitle}</p>
+        {waking ? (
+          <p className="text-sm text-[var(--text-secondary)]">Waking API…</p>
+        ) : null}
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
