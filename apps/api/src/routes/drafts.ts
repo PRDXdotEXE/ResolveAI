@@ -20,6 +20,7 @@ import {
 } from '../lib/drafts.js';
 import { AppError } from '../lib/errors.js';
 import type { AiRuntime } from '../lib/rag/types.js';
+import { enqueueReplyExampleLabeling } from '../lib/learning.js';
 import { parseWithSchema } from '../lib/validate.js';
 import { createRequireAuth } from '../middleware/requireAuth.js';
 import { requireRole } from '../middleware/requireRole.js';
@@ -86,6 +87,7 @@ export function createDraftsRouter(
       );
       const body = ApproveDraftResponseSchema.parse(result);
       res.status(200).json(body);
+      enqueueReplyExampleLabeling(db, ai, body.draft.id);
     } catch (error) {
       next(error);
     }
@@ -104,6 +106,7 @@ export function createDraftsRouter(
       );
       const body = EditAndSendDraftResponseSchema.parse(result);
       res.status(200).json(body);
+      enqueueReplyExampleLabeling(db, ai, body.draft.id);
     } catch (error) {
       next(error);
     }
@@ -116,6 +119,7 @@ export function createDraftsRouter(
       const draft = await rejectDraft(db, user, routeParam(req.params.id), input);
       const body = RejectDraftResponseSchema.parse({ draft });
       res.status(200).json(body);
+      enqueueReplyExampleLabeling(db, ai, body.draft.id);
     } catch (error) {
       next(error);
     }

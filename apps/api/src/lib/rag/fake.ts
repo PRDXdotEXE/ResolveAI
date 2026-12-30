@@ -94,6 +94,10 @@ function stem(token: string): string {
 }
 
 function defaultGenerate(prompt: string): unknown {
+  if (prompt.includes('REPLY_EXAMPLE_LABEL')) {
+    return labelReplyExample(prompt);
+  }
+
   if (prompt.includes('EVAL_JUDGE')) {
     const expectedRefuse = /Expected behavior:\s*REFUSE/i.test(prompt);
     const actualRefuse = /Assistant refused:\s*yes/i.test(prompt);
@@ -141,6 +145,72 @@ function defaultGenerate(prompt: string): unknown {
     needsHuman: false,
     refusalReason: null,
   };
+}
+
+function labelReplyExample(prompt: string): unknown {
+  const rejectReason = fieldAfter(prompt, 'Reject reason:');
+  const original = fieldAfter(prompt, 'Original draft:');
+  const finalReply = fieldAfter(prompt, 'Final reply:');
+  const outcome = fieldAfter(prompt, 'Outcome:');
+
+  if (outcome === 'REJECTED') {
+    const category = categoryFromReason(rejectReason) ?? 'NONE';
+    return {
+      category,
+      lesson:
+        category === 'NONE'
+          ? 'Do not reuse a rejected draft without checking the agent reason.'
+          : `Avoid the issue the agent marked as ${rejectReason || category}.`,
+    };
+  }
+
+  if (finalReply && original && finalReply.length + 40 < original.length) {
+    return {
+      category: 'TOO_LONG',
+      lesson: 'Keep the reply shorter and closer to the policy facts.',
+    };
+  }
+  if (/sorry|please/i.test(finalReply) && !/sorry|please/i.test(original)) {
+    return {
+      category: 'TONE',
+      lesson: 'Use a warmer tone than the original draft.',
+    };
+  }
+  if (finalReply && original && finalReply !== original) {
+    return {
+      category: 'MISSING_INFO',
+      lesson: 'Include the policy detail the agent added to the reply.',
+    };
+  }
+  return {
+    category: 'FORMATTING',
+    lesson: 'Match the formatting the agent used in the sent reply.',
+  };
+}
+
+function fieldAfter(prompt: string, label: string): string {
+  const line = prompt.split('\n').find((entry) => entry.startsWith(label));
+  return line ? line.slice(label.length).trim() : '';
+}
+
+function categoryFromReason(reason: string): string | null {
+  const normalized = reason.toLowerCase();
+  if (normalized.includes('wrong info') || normalized.includes('fact')) {
+    return 'WRONG_FACT';
+  }
+  if (normalized.includes('tone')) {
+    return 'TONE';
+  }
+  if (normalized.includes('missing')) {
+    return 'MISSING_INFO';
+  }
+  if (normalized.includes('too long')) {
+    return 'TOO_LONG';
+  }
+  if (normalized.includes('policy')) {
+    return 'POLICY';
+  }
+  return null;
 }
 
 function throwIfAborted(signal?: AbortSignal): void {

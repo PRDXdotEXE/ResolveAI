@@ -160,9 +160,10 @@ async function main(): Promise<void> {
 
   await seedKnowledgeBase();
   await seedEvalCases();
+  await seedReplyExamples(customer.id, agent.id);
 
   console.log(
-    'Seeded demo customer, demo agent, sample conversation, KB docs, and golden eval cases.',
+    'Seeded demo customer, demo agent, sample conversation, KB docs, golden eval cases, and demo reply examples.',
   );
   console.log('Seed is idempotent: re-running updates the same demo rows.');
   console.log('  customer: casey@resolveai.demo');
@@ -262,6 +263,244 @@ async function seedKnowledgeBase(): Promise<void> {
   }
 }
 
+// Demo-only ReplyExample rows for local learning experiments. Not production labels.
+const DEMO_REPLY_EXAMPLES = [
+  {
+    id: 'seed-reply-example-01',
+    topic: 'refund',
+    customerMessage: 'Can I get a refund if I still have the receipt?',
+    draftText: 'Refunds are sometimes possible. Please check the website.',
+    sentReply:
+      'Yes. Unused items can be refunded within 14 days of delivery when you still have the original receipt or order number.',
+    outcome: 'EDITED',
+    category: 'MISSING_INFO',
+    lesson: 'State the 14-day window and receipt requirement from the refund policy.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-02',
+    topic: 'refund',
+    customerMessage: 'I opened a hygiene product. Can I send it back for a refund?',
+    draftText: 'Yes, you can return any unused item within 14 days.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'POLICY',
+    lesson: 'Opened hygiene products are not eligible for refund.',
+    rejectReason: 'Policy issue',
+  },
+  {
+    id: 'seed-reply-example-03',
+    topic: 'refund',
+    customerMessage: 'How long until my refund hits my card?',
+    draftText:
+      'Once the warehouse confirms the return, ResolveAI refunds the original payment method within 5 business days.',
+    sentReply:
+      'Once the warehouse confirms the return, ResolveAI refunds the original payment method within 5 business days.',
+    outcome: 'APPROVED',
+    category: 'NONE',
+    lesson: null,
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-04',
+    topic: 'refund',
+    customerMessage: 'Do you refund shipping if you sent the wrong item?',
+    draftText: 'Shipping fees are never refunded.',
+    sentReply:
+      'Original shipping fees are refunded when the return is caused by a ResolveAI fulfillment error, such as a wrong or damaged item.',
+    outcome: 'EDITED',
+    category: 'WRONG_FACT',
+    lesson: 'Refund shipping when the return is caused by a fulfillment error.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-05',
+    topic: 'refund',
+    customerMessage: 'Can I get a refund on a digital download I already activated?',
+    draftText: 'Digital goods can always be refunded.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'WRONG_FACT',
+    lesson: 'Digital goods are refundable only if download or license activation has not started.',
+    rejectReason: 'Wrong info',
+  },
+  {
+    id: 'seed-reply-example-06',
+    topic: 'refund',
+    customerMessage: 'The mug I ordered is clearance. Can I return it?',
+    draftText: 'Clearance items follow the standard 14-day refund window.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'POLICY',
+    lesson: 'Clearance items marked final sale are not eligible for refund.',
+    rejectReason: 'Policy issue',
+  },
+  {
+    id: 'seed-reply-example-07',
+    topic: 'refund',
+    customerMessage: 'I want a refund. What do you need from me?',
+    draftText: 'Please send your refund request.',
+    sentReply:
+      'Please confirm the order number, item condition, and preferred refund method so we can review the request.',
+    outcome: 'EDITED',
+    category: 'MISSING_INFO',
+    lesson: 'Ask for order number, item condition, and refund method before promising a refund.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-08',
+    topic: 'shipping',
+    customerMessage: 'How long does standard shipping take?',
+    draftText:
+      'Standard shipping within the continental United States takes 3 to 5 business days after the order is packed.',
+    sentReply:
+      'Standard shipping within the continental United States takes 3 to 5 business days after the order is packed.',
+    outcome: 'APPROVED',
+    category: 'NONE',
+    lesson: null,
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-09',
+    topic: 'shipping',
+    customerMessage: 'Can I get express shipping to a PO box?',
+    draftText: 'Express shipping is available for every address, including PO boxes.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'WRONG_FACT',
+    lesson: 'PO boxes can use standard shipping only. Express cannot go to a PO box.',
+    rejectReason: 'Wrong info',
+  },
+  {
+    id: 'seed-reply-example-10',
+    topic: 'shipping',
+    customerMessage: 'The tracking page says delivered but I cannot find the package.',
+    draftText: 'Your package is delivered, so there is nothing else we can do.',
+    sentReply:
+      'Please wait 24 hours and check with neighbors. If it is still missing, contact support with the order number.',
+    outcome: 'EDITED',
+    category: 'MISSING_INFO',
+    lesson: 'For a missing delivered package, wait 24 hours, check neighbors, then ask for the order number.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-11',
+    topic: 'shipping',
+    customerMessage: 'Where do I find my tracking number?',
+    draftText: 'Tracking numbers are emailed when the carrier scans the package. Customers can also find tracking in the order history page.',
+    sentReply:
+      'Tracking numbers are emailed when the carrier scans the package. Customers can also find tracking in the order history page.',
+    outcome: 'APPROVED',
+    category: 'NONE',
+    lesson: null,
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-12',
+    topic: 'shipping',
+    customerMessage: 'How long do international orders take?',
+    draftText:
+      'International shipping is fast and customs fees are always paid by ResolveAI. You should receive the order in two days no matter the destination country or carrier delays.',
+    sentReply: 'International orders may take 7 to 14 business days. Customs fees are the customer’s responsibility.',
+    outcome: 'EDITED',
+    category: 'TOO_LONG',
+    lesson: 'Give the 7 to 14 day window and say customs fees are the customer’s responsibility.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-13',
+    topic: 'shipping',
+    customerMessage: 'Do you offer express shipping?',
+    draftText: 'Express shipping arrives in 1 to 2 business days and is available at checkout for an additional fee.',
+    sentReply:
+      'Express shipping arrives in 1 to 2 business days and is available at checkout for an additional fee.',
+    outcome: 'APPROVED',
+    category: 'NONE',
+    lesson: null,
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-14',
+    topic: 'billing',
+    customerMessage: 'I was charged twice for my last invoice. Can you help?',
+    draftText: 'Duplicate charges cannot be refunded.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'WRONG_FACT',
+    lesson: 'Compare invoice IDs. Settled duplicate charges are refunded after billing confirms the extra capture.',
+    rejectReason: 'Wrong info',
+  },
+  {
+    id: 'seed-reply-example-15',
+    topic: 'billing',
+    customerMessage: 'How do I update my payment method?',
+    draftText: 'Customers can update a payment method from Account Settings before the next invoice is generated.',
+    sentReply:
+      'Customers can update a payment method from Account Settings before the next invoice is generated.',
+    outcome: 'APPROVED',
+    category: 'NONE',
+    lesson: null,
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-16',
+    topic: 'billing',
+    customerMessage: 'When are invoices emailed?',
+    draftText: 'Invoices go out whenever billing feels like it.',
+    sentReply:
+      'Invoices are emailed on the first business day of each month and are also available under Billing History.',
+    outcome: 'EDITED',
+    category: 'WRONG_FACT',
+    lesson: 'Invoices are emailed on the first business day of each month.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-17',
+    topic: 'billing',
+    customerMessage: 'Can you reset my password? I can tell you my current one.',
+    draftText: 'Please reply with your current password so I can reset the account.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'POLICY',
+    lesson: 'Never ask a customer to share a password or one-time code.',
+    rejectReason: 'Policy issue',
+  },
+  {
+    id: 'seed-reply-example-18',
+    topic: 'billing',
+    customerMessage: 'I want to close my account. I still have an unpaid invoice.',
+    draftText: 'Your account is closed.',
+    sentReply: null,
+    outcome: 'REJECTED',
+    category: 'POLICY',
+    lesson: 'Account closure requires no open orders or unpaid invoices.',
+    rejectReason: 'Policy issue',
+  },
+  {
+    id: 'seed-reply-example-19',
+    topic: 'billing',
+    customerMessage: 'We are a tax-exempt nonprofit. Can you remove tax from last month?',
+    draftText: 'Approved exemptions apply to past and future invoices.',
+    sentReply:
+      'You can upload a tax-exempt certificate in Billing Settings. Approved exemptions apply to future invoices only.',
+    outcome: 'EDITED',
+    category: 'WRONG_FACT',
+    lesson: 'Tax exemptions apply to future invoices only.',
+    rejectReason: null,
+  },
+  {
+    id: 'seed-reply-example-20',
+    topic: 'billing',
+    customerMessage: 'Please reply in a friendlier way about my billing question.',
+    draftText: 'Your request is noted.',
+    sentReply: 'Sorry for the trouble. I am checking the invoice and will follow up shortly.',
+    outcome: 'EDITED',
+    category: 'TONE',
+    lesson: 'Acknowledge the billing issue and say what happens next.',
+    rejectReason: null,
+  },
+] as const;
+
 async function seedEvalCases(): Promise<void> {
   for (const golden of GOLDEN_EVAL_CASES) {
     await prisma.evalCase.upsert({
@@ -282,6 +521,123 @@ async function seedEvalCases(): Promise<void> {
         expectedKeyPoints: golden.expectedKeyPoints,
       },
     });
+  }
+}
+
+async function seedReplyExamples(customerId: string, agentId: string): Promise<void> {
+  const embeddings = process.env.GEMINI_API_KEY?.trim()
+    ? createGeminiProviders({ apiKey: process.env.GEMINI_API_KEY.trim() }).embeddings
+    : createFakeAiRuntime().embeddings;
+
+  for (const sample of DEMO_REPLY_EXAMPLES) {
+    const conversationId = `seed-learn-${sample.topic}`;
+    await prisma.conversation.upsert({
+      where: { id: conversationId },
+      update: {
+        customerId,
+        assignedAgentId: agentId,
+        subject: `Demo ${sample.topic} learning thread`,
+        status: 'OPEN',
+      },
+      create: {
+        id: conversationId,
+        customerId,
+        assignedAgentId: agentId,
+        subject: `Demo ${sample.topic} learning thread`,
+        status: 'OPEN',
+      },
+    });
+
+    const message = await prisma.message.upsert({
+      where: {
+        conversationId_senderId_clientMessageId: {
+          conversationId,
+          senderId: customerId,
+          clientMessageId: `${sample.id}-msg`,
+        },
+      },
+      update: { body: sample.customerMessage },
+      create: {
+        conversationId,
+        senderId: customerId,
+        body: sample.customerMessage,
+        clientMessageId: `${sample.id}-msg`,
+      },
+    });
+
+    const draftId = `${sample.id}-draft`;
+    await prisma.aiDraft.upsert({
+      where: { id: draftId },
+      update: {
+        conversationId,
+        triggerMessageId: message.id,
+        draftText: sample.draftText,
+        status: sample.outcome,
+        finalText: sample.sentReply,
+        refusalReason: sample.rejectReason,
+        rejectReason: sample.rejectReason,
+        reviewedById: agentId,
+        reviewedAt: new Date('2026-12-20T12:00:00.000Z'),
+      },
+      create: {
+        id: draftId,
+        conversationId,
+        triggerMessageId: message.id,
+        draftText: sample.draftText,
+        citations: [],
+        grounded: true,
+        status: sample.outcome,
+        finalText: sample.sentReply,
+        refusalReason: sample.rejectReason,
+        rejectReason: sample.rejectReason,
+        reviewedById: agentId,
+        reviewedAt: new Date('2026-12-20T12:00:00.000Z'),
+      },
+    });
+
+    const changeRatio =
+      sample.outcome === 'APPROVED' ? 0 : sample.outcome === 'REJECTED' ? 1 : 0.45;
+    const labeledAt = new Date('2026-12-20T12:05:00.000Z');
+    const example = await prisma.replyExample.upsert({
+      where: { id: sample.id },
+      update: {
+        draftId,
+        conversationId,
+        customerMessage: sample.customerMessage,
+        sentReply: sample.sentReply,
+        outcome: sample.outcome,
+        category: sample.category,
+        lesson: sample.lesson,
+        rejectReason: sample.rejectReason,
+        changeRatio,
+        active: true,
+        labeledAt,
+      },
+      create: {
+        id: sample.id,
+        draftId,
+        conversationId,
+        customerMessage: sample.customerMessage,
+        sentReply: sample.sentReply,
+        outcome: sample.outcome,
+        category: sample.category,
+        lesson: sample.lesson,
+        rejectReason: sample.rejectReason,
+        changeRatio,
+        active: true,
+        labeledAt,
+      },
+    });
+
+    const [vector] = await embeddings.embed([sample.customerMessage]);
+    if (vector) {
+      const vectorLiteral = toVectorLiteral(vector);
+      await prisma.$executeRaw`
+        UPDATE "ReplyExample"
+        SET "questionEmbedding" = ${vectorLiteral}::vector
+        WHERE id = ${example.id}
+      `;
+    }
   }
 }
 

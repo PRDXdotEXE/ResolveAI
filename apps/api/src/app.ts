@@ -13,6 +13,7 @@ import { createEvalsRouter } from './routes/evals.js';
 import { readWebOrigins } from './lib/webOrigins.js';
 import { createHealthRouter } from './routes/health.js';
 import { createKbRouter } from './routes/kb.js';
+import { createLearningRouter } from './routes/learning.js';
 
 export function createApp(
   db: PrismaClient = prisma,
@@ -33,6 +34,7 @@ export function createApp(
   app.use('/api/kb', createKbRouter(db, ai));
   app.use('/api/evals', createEvalsRouter(db, ai));
   app.use('/api', createDraftsRouter(db, ai, getIo));
+  app.use('/api/learning', createLearningRouter(db));
   app.use(notFoundHandler);
   app.use(errorHandler);
 
