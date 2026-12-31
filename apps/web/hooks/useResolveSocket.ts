@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createResolveSocket, type ResolveSocket } from '@/lib/socket';
 import type { ConnectionState } from '@/components/ConnectionPill';
-import { API_WAKE_TIMEOUT_MS, noteApiUnreachable } from '@/lib/api-connection';
+import { API_WAKE_TIMEOUT_MS, markApiConnected } from '@/lib/api-connection';
 
 function subscribeToSocket(
   socket: ResolveSocket | null,
@@ -76,15 +76,14 @@ export function useResolveSocket(token: string | null): {
     };
 
     const onConnect = () => {
+      markApiConnected();
       setTimedOut(false);
       clearWakeTimer();
     };
     const onDisconnect = () => {
-      noteApiUnreachable();
       armWakeTimer();
     };
     const onError = () => {
-      noteApiUnreachable();
       armWakeTimer();
     };
 

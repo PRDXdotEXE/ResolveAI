@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { Conversation, Message } from '@resolveai/shared';
 import { ChevronLeft, CircleCheck } from 'lucide-react';
 import { AuthPanel } from '@/components/AuthPanel';
@@ -13,6 +14,10 @@ import { NewConversationModal } from '@/components/NewConversationModal';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
+import {
+  readConversationParam,
+  withConversationParam,
+} from '@/lib/conversation-route';
 import { socketUserFacingError, userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
@@ -38,11 +43,31 @@ import {
 type PreviewMap = Record<string, { latest: Message | null; unread: number }>;
 
 export default function CustomerChatPage() {
-  const { user, token, loading } = useAuth();
+  return (
+    <Suspense
+      fallback={
+        <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--muted)]">
+          Loading chat…
+        </main>
+      }
+    >
+      <CustomerChatWorkspace />
+    </Suspense>
+  );
+}
+
+function CustomerChatWorkspace() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const requestedConversationId = readConversationParam(searchParams);
+  const { user, token, loading, switchingDemo } = useAuth();
   const { socket, connection, retry: retrySocket } = useResolveSocket(token);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    requestedConversationId,
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [previews, setPreviews] = useState<PreviewMap>({});
   const [draft, setDraft] = useState('');
@@ -122,7 +147,17 @@ export default function CustomerChatPage() {
         );
         setNextCursor(page.nextCursor);
         if (!cursor) {
-          setSelectedId((current) => current ?? page.conversations[0]?.id ?? null);
+          setSelectedId((current) => {
+            if (
+              requestedConversationId &&
+              page.conversations.some(
+                (conversation) => conversation.id === requestedConversationId,
+              )
+            ) {
+              return requestedConversationId;
+            }
+            return current ?? page.conversations[0]?.id ?? null;
+          });
         }
         void loadPreviews(page.conversations);
       } catch (caught) {
@@ -131,7 +166,7 @@ export default function CustomerChatPage() {
         setLoadingList(false);
       }
     },
-    [loadPreviews, token],
+    [loadPreviews, requestedConversationId, token],
   );
 
   const loadThread = useCallback(
@@ -173,13 +208,16 @@ export default function CustomerChatPage() {
 
   useEffect(() => {
     queueMicrotask(() => {
-      setSelectedId(null);
+      setSelectedId(requestedConversationId);
       setConversations([]);
       setMessages([]);
       setPreviews({});
       setDraft('');
       setNextCursor(null);
     });
+    // Reset only when the signed-in identity changes. Conversation URL updates
+    // must not wipe the thread the user just opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
   useEffect(() => {
@@ -199,6 +237,18 @@ export default function CustomerChatPage() {
       void loadThread(selectedId);
     });
   }, [loadThread, selectedId]);
+
+  useEffect(() => {
+    const next = withConversationParam(
+      pathname,
+      selectedId,
+      searchParams.toString(),
+    );
+    const current = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    if (next !== current) {
+      router.replace(next, { scroll: false });
+    }
+  }, [pathname, router, searchParams, selectedId]);
 
   useEffect(() => {
     if (!socket || conversations.length === 0) {
@@ -421,6 +471,10 @@ export default function CustomerChatPage() {
 
   if (loading) {
     return <CenteredNotice>Checking your session…</CenteredNotice>;
+  }
+
+  if (switchingDemo) {
+    return <CenteredNotice>Switching…</CenteredNotice>;
   }
 
   if (!user || !token) {

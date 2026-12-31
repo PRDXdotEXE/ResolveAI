@@ -20,6 +20,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 import { Avatar } from './Avatar';
+import { DemoRoleSwitch } from './DemoRoleSwitch';
 import { Logo } from './Logo';
 import { RoleBadge } from './StatusBadge';
 import { inboxCounts } from '@/lib/inbox-filters';
@@ -211,6 +212,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
                 </div>
               </div>
             </div>
+            <DemoRoleSwitch />
             <button
               type="button"
               onClick={logout}

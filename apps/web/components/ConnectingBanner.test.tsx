@@ -3,17 +3,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { ApiWakeProvider } from './ApiWakeProvider';
 import {
-  markApiConnected,
   markApiTimedOut,
   resetApiConnectionForTests,
 } from '@/lib/api-connection';
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/login',
-}));
 
 afterEach(() => {
   cleanup();
@@ -21,8 +15,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Connecting banner', () => {
-  it('shows Connecting… while the API is waking', async () => {
+describe('API wake provider', () => {
+  it('does not render a top Connecting banner while the API is waking', async () => {
     resetApiConnectionForTests('waking');
     vi.stubGlobal(
       'fetch',
@@ -35,11 +29,14 @@ describe('Connecting banner', () => {
       </ApiWakeProvider>,
     );
 
-    expect(await screen.findByText('Connecting…')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Sign in')).toBeVisible();
+    expect(screen.queryByText('Connecting…')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('The free-tier API may be waking. This can take up to two minutes.'),
+    ).not.toBeInTheDocument();
   });
 
-  it('shows a Retry button after the wake timeout', async () => {
+  it('does not render a top Retry banner after the wake timeout', () => {
     resetApiConnectionForTests('timed_out');
     markApiTimedOut();
     vi.stubGlobal(
@@ -53,28 +50,10 @@ describe('Connecting banner', () => {
       </ApiWakeProvider>,
     );
 
+    expect(screen.getByText('Sign in')).toBeVisible();
     expect(
-      screen.getByText('The API did not respond in time. Retry to connect again.'),
-    ).toBeVisible();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Sign in')).toBeVisible();
-  });
-
-  it('hides the banner once the API is connected', () => {
-    resetApiConnectionForTests('connected');
-    markApiConnected();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ status: 'ok' }), { status: 200 })),
-    );
-
-    render(
-      <ApiWakeProvider>
-        <p>Sign in</p>
-      </ApiWakeProvider>,
-    );
-
-    expect(screen.queryByText('Connecting…')).not.toBeInTheDocument();
+      screen.queryByText('The API did not respond in time. Retry to connect again.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 });

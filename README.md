@@ -177,7 +177,7 @@ cron-job.org is an optional backup if you also want an external monitor and fail
 - The self-ping cannot wake a service that is already asleep. Only a restart, deploy, or visitor does that. After the process is running again, the timer resumes.
 - Render can still **restart or redeploy** the service. Each restart is another cold boot until Node is listening again.
 - Render allows **750 free instance hours per workspace per month**. Keeping one free web service always on uses about **744 hours in a 31-day month**. This workspace also has the free service `merobazzar`, which can exhaust the remaining hours.
-- If the process is asleep, crashed, or the self-ping fails, the next visitor pays the cold-start wait. The UI shows **Connecting…** and a **Retry** button.
+- If the process is asleep, crashed, or the self-ping fails, the next visitor pays the cold-start wait. Login and demo buttons wait with the request, and **Retry** appears inline if the two-minute timeout is reached.
 
 Until the Render dashboard Start Command is changed, a cold boot still pays migrate and seed time. See **Production migrate and seed** above.
 

@@ -2,7 +2,7 @@
 
 import { ChevronLeft, Filter, PanelRight, Search } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type {
   AiDraft,
   Conversation,
@@ -22,6 +22,10 @@ import { MessageThread } from '@/components/MessageThread';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
+import {
+  readConversationParam,
+  withConversationParam,
+} from '@/lib/conversation-route';
 import { listAllConversations } from '@/lib/list-all';
 import { stripCitationIds } from '@/lib/citation-text';
 import { socketUserFacingError, userFacingError } from '@/lib/errors';
@@ -91,13 +95,18 @@ function InboxKeyed() {
 
 function AgentInboxPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const queue = parseInboxQueue(searchParams.get('queue'));
-  const { user, token, loading, loginDemo } = useAuth();
+  const requestedConversationId = readConversationParam(searchParams);
+  const { user, token, loading, loginDemo, switchingDemo } = useAuth();
   const { socket, connection, retry: retrySocket } = useResolveSocket(token);
   const [filter, setFilter] = useState<InboxFilter>(queue === 'inbox' ? 'OPEN' : 'ALL');
   const [query, setQuery] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    requestedConversationId,
+  );
   const [messages, setMessages] = useState<Message[]>([]);
   const [drafts, setDrafts] = useState<AiDraft[]>([]);
   const [previews, setPreviews] = useState<
@@ -203,6 +212,14 @@ function AgentInboxPage() {
         const page = await listAllConversations(token);
         setConversations(page.conversations);
         setSelectedId((current) => {
+          if (
+            requestedConversationId &&
+            page.conversations.some(
+              (conversation) => conversation.id === requestedConversationId,
+            )
+          ) {
+            return requestedConversationId;
+          }
           if (current) {
             return current;
           }
@@ -220,7 +237,7 @@ function AgentInboxPage() {
         setLoadingList(false);
       }
     },
-    [filter, loadPreviews, queue, token, user],
+    [filter, loadPreviews, queue, requestedConversationId, token, user],
   );
 
   const loadThread = useCallback(
@@ -277,6 +294,18 @@ function AgentInboxPage() {
       void loadConversations();
     });
   }, [loadConversations, token, user?.role]);
+
+  useEffect(() => {
+    const next = withConversationParam(
+      pathname,
+      selectedId,
+      searchParams.toString(),
+    );
+    const current = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    if (next !== current) {
+      router.replace(next, { scroll: false });
+    }
+  }, [pathname, router, searchParams, selectedId]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -623,6 +652,14 @@ function AgentInboxPage() {
     return (
       <main className="grid min-h-0 flex-1 place-items-center text-sm text-[var(--text-secondary)]">
         Checking your session…
+      </main>
+    );
+  }
+
+  if (switchingDemo) {
+    return (
+      <main className="grid min-h-0 flex-1 place-items-center text-sm text-[var(--text-secondary)]">
+        Switching…
       </main>
     );
   }

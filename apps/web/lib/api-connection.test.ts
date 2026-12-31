@@ -35,6 +35,13 @@ describe('API connection wake state', () => {
     expect(getApiConnectionState()).toBe('timed_out');
   });
 
+  it('treats a live socket or REST success as connected without another health wait', async () => {
+    resetApiConnectionForTests('waking');
+    const { markApiConnected } = await import('./api-connection');
+    markApiConnected();
+    expect(getApiConnectionState()).toBe('connected');
+  });
+
   it('retries from timed_out and connects after the API wakes', async () => {
     resetApiConnectionForTests('timed_out');
     const fetchMock = vi

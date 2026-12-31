@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, warmApi } from './api';
-import { resetApiConnectionForTests } from './api-connection';
+import {
+  getApiConnectionState,
+  resetApiConnectionForTests,
+} from './api-connection';
 import { ApiClientError } from './errors';
 
 afterEach(() => {
@@ -129,6 +132,28 @@ describe('typed API client', () => {
     );
 
     await expect(api.health.get()).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('marks the API connected after a successful application response', async () => {
+    resetApiConnectionForTests('waking');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(200, {
+          token: 'jwt-token',
+          user: {
+            id: 'u1',
+            email: 'casey@resolveai.demo',
+            name: 'Casey Customer',
+            role: 'CUSTOMER',
+            createdAt: '2026-12-27T10:00:00.000Z',
+          },
+        }),
+      ),
+    );
+
+    await api.auth.demoLogin({ role: 'CUSTOMER' });
+    expect(getApiConnectionState()).toBe('connected');
   });
 
   it('does not automatically resend a message after a transient failure', async () => {

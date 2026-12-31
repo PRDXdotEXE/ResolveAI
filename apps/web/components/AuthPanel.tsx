@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { LoginRequestSchema, RegisterRequestSchema } from '@resolveai/shared';
 import { DEMO_AGENT, DEMO_CUSTOMER } from '@/lib/demo';
 import { userFacingError } from '@/lib/errors';
+import { useApiWake } from './ApiWakeProvider';
 import { useAuth } from './AuthProvider';
 
 type AuthTab = 'signin' | 'register';
@@ -20,6 +21,7 @@ export function AuthPanel({
   initialTab?: AuthTab;
 }) {
   const { login, loginDemo, register } = useAuth();
+  const { state: apiState, retry } = useApiWake();
   const [tab, setTab] = useState<AuthTab>(initialTab);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -73,6 +75,19 @@ export function AuthPanel({
         </h1>
         <p className="text-sm leading-6 text-[var(--text-secondary)]">{subtitle}</p>
       </div>
+
+      {apiState === 'timed_out' ? (
+        <div className="mt-4 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+          <p>The API did not respond in time. Retry to connect again.</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-2 inline-flex h-11 items-center rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div>

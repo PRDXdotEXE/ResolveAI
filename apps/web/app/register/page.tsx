@@ -20,7 +20,7 @@ export default function RegisterPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-white px-6 text-center text-sm text-[var(--text-secondary)]">
         {loading
-          ? 'Connecting…'
+          ? 'Checking your session…'
           : 'Redirecting…'}
       </main>
     );
