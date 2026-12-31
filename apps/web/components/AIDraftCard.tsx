@@ -118,6 +118,7 @@ export function AIDraftCard({
               {` · ${draft.citations.length} citation${draft.citations.length === 1 ? '' : 's'}`}
             </p>
             <GroundingBadge draft={draft} />
+            {draft.route ? <RouteChip route={draft.route} /> : null}
           </div>
           {percent !== null ? (
             <div
@@ -277,6 +278,18 @@ export function AIDraftCard({
         onClose={() => setLocalCitation(null)}
       />
     </div>
+  );
+}
+
+export function RouteChip({
+  route,
+}: {
+  route: NonNullable<AiDraft['route']>;
+}) {
+  return (
+    <span className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] ring-1 ring-[var(--ai-border)]">
+      {route.summary}
+    </span>
   );
 }
 

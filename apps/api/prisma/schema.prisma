@@ -224,6 +224,7 @@ model EvalRun {
   promptVersion            String
   chatModel                String
   embeddingModel           String
+  routeMode                String            @default("ROUTER")
   status                   EvalRunStatus     @default(RUNNING)
   totalCases               Int               @default(0)
   scoredCases              Int               @default(0)
@@ -237,6 +238,8 @@ model EvalRun {
   keyPointCoverage         Float?
   refusalAccuracy          Float?
   categoryBreakdown        Json?
+  routeBreakdown           Json?
+  fallbackRate             Float?
   avgLatencyMs             Float?
   p95LatencyMs             Float?
   totalInputTokens         Int               @default(0)
@@ -299,6 +302,10 @@ model EvalCaseResult {
   estimatedCostUsd  Float
   error             String?
   errorKind         EvalErrorKind?
+  routeTier         String?
+  routeModel        String?
+  routeFallback     Boolean   @default(false)
+  routeReasons      String[]  @default([])
   createdAt         DateTime  @default(now())
 
   @@index([runId])

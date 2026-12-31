@@ -193,6 +193,8 @@ export function LearningDashboard({
             ))}
           </section>
 
+          <RoutingBreakdown routing={insights.routing} />
+
           <LearningCharts insights={insights} />
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -339,6 +341,82 @@ export function LearningDashboard({
       ) : null}
     </div>
   );
+}
+
+function RoutingBreakdown({
+  routing,
+}: {
+  routing: LearningInsights['routing'];
+}) {
+  const routed = routing.fastCount + routing.strongCount;
+  return (
+    <section className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-[var(--shadow-sm)]">
+      <h2 className="text-base font-semibold">Draft routing</h2>
+      <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
+        Share of generated drafts sent to the fast or strong model, how often the
+        other model was tried after a failure, and average draft latency.
+      </p>
+      {routed === 0 ? (
+        <p className="mt-3 text-sm text-[var(--text-secondary)]">
+          No routed drafts in this range yet. Generate a draft in the inbox to
+          populate these figures.
+        </p>
+      ) : (
+        <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <RoutingStat
+            label="Fast model"
+            value={formatPercent(routing.fastShare)}
+            hint={`${routing.fastCount} drafts`}
+          />
+          <RoutingStat
+            label="Strong model"
+            value={formatPercent(routing.strongShare)}
+            hint={`${routing.strongCount} drafts`}
+          />
+          <RoutingStat
+            label="Fallback rate"
+            value={formatPercent(routing.fallbackRate)}
+            hint={`${routing.fallbackCount} drafts retried on the other model`}
+          />
+          <RoutingStat
+            label="Avg latency"
+            value={
+              routing.avgLatencyMs === null
+                ? '—'
+                : `${Math.round(routing.avgLatencyMs)} ms`
+            }
+            hint={
+              routing.avgFastLatencyMs !== null || routing.avgStrongLatencyMs !== null
+                ? `Fast ${formatMs(routing.avgFastLatencyMs)} · Strong ${formatMs(routing.avgStrongLatencyMs)}`
+                : 'Across routed drafts'
+            }
+          />
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function RoutingStat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2">
+      <dt className="text-xs font-semibold text-[var(--text-secondary)]">{label}</dt>
+      <dd className="mt-1 text-lg font-semibold text-[var(--text)]">{value}</dd>
+      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{hint}</p>
+    </div>
+  );
+}
+
+function formatMs(value: number | null): string {
+  return value === null ? '—' : `${Math.round(value)} ms`;
 }
 
 function InsightList({

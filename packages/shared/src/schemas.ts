@@ -233,6 +233,35 @@ export const LearnedFromExampleSchema = z.object({
 });
 export type LearnedFromExample = z.infer<typeof LearnedFromExampleSchema>;
 
+export const ModelTierSchema = z.enum(['FAST', 'STRONG']);
+export type ModelTier = z.infer<typeof ModelTierSchema>;
+
+export const RouteModeSchema = z.enum(['ROUTER', 'FAST', 'STRONG']);
+export type RouteMode = z.infer<typeof RouteModeSchema>;
+
+export const RouteReasonSchema = z.enum([
+  'HIGH_RETRIEVAL_CONFIDENCE',
+  'LOW_RETRIEVAL_CONFIDENCE',
+  'THIN_RETRIEVAL',
+  'LOW_SIMILARITY_MARGIN',
+  'LONG_THREAD',
+  'AMBIGUOUS_QUESTION',
+  'CONFLICTING_POLICY',
+  'SUSPICIOUS_INSTRUCTION',
+  'FORCED_TIER',
+]);
+export type RouteReason = z.infer<typeof RouteReasonSchema>;
+
+export const DraftRouteSchema = z.object({
+  chosenTier: ModelTierSchema,
+  servedTier: ModelTierSchema,
+  model: z.string(),
+  reasons: z.array(RouteReasonSchema),
+  fallback: z.boolean(),
+  summary: z.string(),
+});
+export type DraftRoute = z.infer<typeof DraftRouteSchema>;
+
 export const AiDraftSchema = z.object({
   id: z.string(),
   conversationId: z.string(),
@@ -249,6 +278,7 @@ export const AiDraftSchema = z.object({
   needsHuman: z.boolean(),
   editSummary: EditSummarySchema.nullable(),
   learnedFrom: z.array(LearnedFromExampleSchema).optional(),
+  route: DraftRouteSchema.nullable().optional(),
   reviewedById: z.string().nullable(),
   reviewedAt: z.string().nullable(),
   createdAt: z.string(),
@@ -453,14 +483,36 @@ export const EvalCaseResultSchema = z.object({
   estimatedCostUsd: z.number(),
   error: z.string().nullable(),
   errorKind: EvalErrorKindSchema.nullable(),
+  routeTier: ModelTierSchema.nullable().optional(),
+  routeModel: z.string().nullable().optional(),
+  routeFallback: z.boolean().optional(),
+  routeReasons: z.array(RouteReasonSchema).optional(),
 });
 export type EvalCaseResult = z.infer<typeof EvalCaseResultSchema>;
+
+export const EvalRouteMetricsSchema = z.object({
+  tier: ModelTierSchema,
+  totalCases: z.number().int(),
+  scoredCases: z.number().int(),
+  passedCases: z.number().int(),
+  failedCases: z.number().int(),
+  erroredCases: z.number().int(),
+  fallbackCount: z.number().int(),
+  retrievalRecall: z.number().nullable(),
+  citationAccuracy: z.number().nullable(),
+  keyPointCoverage: z.number().nullable(),
+  refusalAccuracy: z.number().nullable(),
+  avgLatencyMs: z.number().nullable(),
+  estimatedCostUsd: z.number(),
+});
+export type EvalRouteMetrics = z.infer<typeof EvalRouteMetricsSchema>;
 
 export const EvalRunSummarySchema = z.object({
   id: z.string(),
   promptVersion: z.string(),
   chatModel: z.string(),
   embeddingModel: z.string(),
+  routeMode: RouteModeSchema.default('ROUTER'),
   status: EvalRunStatusSchema,
   totalCases: z.number().int(),
   scoredCases: z.number().int(),
@@ -474,6 +526,8 @@ export const EvalRunSummarySchema = z.object({
   keyPointCoverage: z.number().nullable(),
   refusalAccuracy: z.number().nullable(),
   categoryBreakdown: z.array(EvalCategoryMetricsSchema),
+  routeBreakdown: z.array(EvalRouteMetricsSchema).default([]),
+  fallbackRate: z.number().nullable().default(null),
   avgLatencyMs: z.number().nullable(),
   p95LatencyMs: z.number().nullable(),
   totalInputTokens: z.number().int(),
@@ -504,6 +558,7 @@ export const CreateEvalRunRequestSchema = z
   .object({
     promptVersion: userFacingString().trim().min(1).max(80).optional(),
     caseIds: z.array(userFacingString().trim().min(1)).max(100).optional(),
+    routeMode: RouteModeSchema.optional(),
   })
   .strict();
 export type CreateEvalRunRequest = z.infer<typeof CreateEvalRunRequestSchema>;
@@ -732,6 +787,21 @@ export type LearningRejectReasonInsight = z.infer<
   typeof LearningRejectReasonInsightSchema
 >;
 
+export const LearningRoutingStatsSchema = z.object({
+  totalDrafts: z.number().int().min(0),
+  fastCount: z.number().int().min(0),
+  strongCount: z.number().int().min(0),
+  skippedCount: z.number().int().min(0),
+  fallbackCount: z.number().int().min(0),
+  fastShare: z.number().min(0).max(1),
+  strongShare: z.number().min(0).max(1),
+  fallbackRate: z.number().min(0).max(1),
+  avgLatencyMs: z.number().nullable(),
+  avgFastLatencyMs: z.number().nullable(),
+  avgStrongLatencyMs: z.number().nullable(),
+});
+export type LearningRoutingStats = z.infer<typeof LearningRoutingStatsSchema>;
+
 export const LearningInsightsSchema = z.object({
   range: LearningRangeSchema,
   total: z.number().int().min(0),
@@ -746,6 +816,19 @@ export const LearningInsightsSchema = z.object({
   categories: z.array(LearningCategoryInsightSchema),
   lessons: z.array(LearningLessonInsightSchema),
   rejectReasons: z.array(LearningRejectReasonInsightSchema),
+  routing: LearningRoutingStatsSchema.default({
+    totalDrafts: 0,
+    fastCount: 0,
+    strongCount: 0,
+    skippedCount: 0,
+    fallbackCount: 0,
+    fastShare: 0,
+    strongShare: 0,
+    fallbackRate: 0,
+    avgLatencyMs: null,
+    avgFastLatencyMs: null,
+    avgStrongLatencyMs: null,
+  }),
 });
 export type LearningInsights = z.infer<typeof LearningInsightsSchema>;
 

@@ -15,6 +15,19 @@ const insights = {
   categories: [{ category: 'TONE' as const, count: 1, share: 1 }],
   lessons: [{ lesson: 'Use a warmer tone.', count: 1 }],
   rejectReasons: [{ reason: 'Wrong tone', count: 1 }],
+  routing: {
+    totalDrafts: 5,
+    fastCount: 3,
+    strongCount: 2,
+    skippedCount: 0,
+    fallbackCount: 1,
+    fastShare: 0.6,
+    strongShare: 0.4,
+    fallbackRate: 0.2,
+    avgLatencyMs: 42,
+    avgFastLatencyMs: 30,
+    avgStrongLatencyMs: 60,
+  },
 };
 
 const example = {
@@ -62,8 +75,10 @@ describe('LearningDashboard', () => {
     expect(screen.getByText('50%')).toBeVisible();
     expect(screen.getByText('Edit rate')).toBeVisible();
     expect(screen.getAllByText('25%')).toHaveLength(2);
-    expect(screen.getByText('40%')).toBeVisible();
+    expect(screen.getAllByText('40%').length).toBeGreaterThan(0);
     expect(screen.getByText('Use a warmer tone.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Draft routing' })).toBeVisible();
+    expect(screen.getByText('60%')).toBeVisible();
   });
 
   it('hides the active toggle for agents and shows it for admins', async () => {

@@ -5,6 +5,7 @@ import type {
   EvalCaseCategory,
   EvalRunDetail,
   EvalRunSummary,
+  RouteMode,
 } from '@resolveai/shared';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { AuthedUser } from './conversations.js';
@@ -19,6 +20,7 @@ import { isOfflineDemoRuntime } from './evals/replayMetrics.js';
 import { didRefuse, scoreEvalCase, type CitedChunk } from './evals/score.js';
 import { createKbDocument, deleteKbDocument } from './kb.js';
 import { generateGroundedReply } from './rag/generate.js';
+import { forceTierFromMode } from './rag/router.js';
 import type { RetrievedChunk } from './rag/retrieve.js';
 import type { AiRuntime } from './rag/types.js';
 import {
@@ -108,12 +110,14 @@ export async function executeEvalRun(
   }
 
   const liveGemini = !isOfflineDemoRuntime(ai);
+  const routeMode: RouteMode = input.routeMode ?? 'ROUTER';
   const run = await db.evalRun.create({
     data: {
       kind: 'GOLDEN',
       promptVersion: input.promptVersion ?? DEFAULT_PROMPT_VERSION,
-      chatModel: ai.chatModel,
+      chatModel: chatModelLabel(ai, routeMode),
       embeddingModel: ai.embeddingModel,
+      routeMode,
       status: 'RUNNING',
       totalCases: cases.length,
       createdById: user.id,
@@ -125,7 +129,15 @@ export async function executeEvalRun(
       cases,
       liveGemini ? LIVE_EVAL_CONCURRENCY : FAKE_EVAL_CONCURRENCY,
       (evalCase) =>
-        evaluateCase(db, ai, run.id, evalCase, run.promptVersion, liveGemini),
+        evaluateCase(
+          db,
+          ai,
+          run.id,
+          evalCase,
+          run.promptVersion,
+          liveGemini,
+          routeMode,
+        ),
     );
 
     const metrics = aggregateRunMetrics(results);
@@ -134,6 +146,7 @@ export async function executeEvalRun(
       data: {
         ...metrics,
         categoryBreakdown: metrics.categoryBreakdown as Prisma.InputJsonValue,
+        routeBreakdown: metrics.routeBreakdown as Prisma.InputJsonValue,
       },
     });
 
@@ -203,6 +216,7 @@ async function evaluateCase(
   evalCase: EvalCaseRow,
   promptVersion: string,
   liveGemini: boolean,
+  routeMode: RouteMode,
 ): Promise<AggregateCase> {
   const started = Date.now();
   const fixture = goldenCaseById(evalCase.id)?.kbFixture;
@@ -225,6 +239,7 @@ async function evaluateCase(
         promptVersion,
         messages: [{ role: 'CUSTOMER', body: evalCase.question }],
         learningEnabled: liveGemini ? undefined : false,
+        forceTier: forceTierFromMode(routeMode),
       }),
     );
 
@@ -276,6 +291,7 @@ async function evaluateCase(
       chatInputTokens: inputTokens,
       chatOutputTokens: outputTokens,
       embeddingTokens: generated.embeddingTokens,
+      chatModel: generated.model,
     });
 
     await db.evalCaseResult.create({
@@ -310,6 +326,10 @@ async function evaluateCase(
         estimatedCostUsd,
         error: null,
         errorKind: null,
+        routeTier: generated.route?.servedTier ?? null,
+        routeModel: generated.route?.model ?? generated.model,
+        routeFallback: generated.route?.fallback ?? false,
+        routeReasons: generated.route?.reasons ?? [],
       },
     });
 
@@ -326,6 +346,8 @@ async function evaluateCase(
       inputTokens,
       outputTokens,
       estimatedCostUsd,
+      routeTier: generated.route?.servedTier ?? null,
+      routeFallback: generated.route?.fallback ?? false,
     };
   } catch (error) {
     const latencyMs = Math.max(1, Date.now() - started);
@@ -359,6 +381,10 @@ async function evaluateCase(
         estimatedCostUsd: 0,
         error: classified.message,
         errorKind: classified.kind,
+        routeTier: null,
+        routeModel: null,
+        routeFallback: false,
+        routeReasons: [],
       },
     });
 
@@ -375,6 +401,8 @@ async function evaluateCase(
       inputTokens: 0,
       outputTokens: 0,
       estimatedCostUsd: 0,
+      routeTier: null,
+      routeFallback: false,
     };
   } finally {
     if (fixtureDocumentId) {
@@ -427,6 +455,16 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function chatModelLabel(ai: AiRuntime, routeMode: RouteMode): string {
+  if (routeMode === 'FAST') {
+    return ai.fastModel;
+  }
+  if (routeMode === 'STRONG') {
+    return ai.strongModel;
+  }
+  return `router(${ai.fastModel}|${ai.strongModel})`;
 }
 
 async function loadEvalRunDetail(

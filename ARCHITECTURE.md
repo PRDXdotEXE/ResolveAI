@@ -152,3 +152,14 @@ Keep the existing in-memory limiter and extend it to demo/login/register (per IP
 
 **Trade-offs**
 An in-memory store is enough for one free Render instance and resets on restart, so a second instance would not share counters. Moving to Redis would mean storing the same `{ key, timestamps }` window in a shared `INCR`/`EXPIRE` or sorted-set, keyed the same way. Limits stay loose (30 auth attempts / 15 minutes / IP, 60 messages / minute / user) so a demo walkthrough and the 5-minute health ping succeed. Redaction is regex-based, so an unusual identifier can still slip through, and stored inbox rows keep the original customer text for the human agent.
+
+### Entry #12 — Rule-based Gemini draft routing with one fallback
+
+**Problem**
+Every draft used one chat model. Easy, well-retrieved questions do not need the stronger model, but a hard or ambiguous question should not be sent to the cheap model just to save tokens. The choice has to be explainable to the agent, and a failed model still cannot skip human approval.
+
+**Decision**
+Draft generation now runs a rule-based router after retrieval and before the LLM call. FAST maps to `gemini-3.5-flash-lite` and STRONG maps to `gemini-3.8-flash`, both overridable with `GEMINI_FAST_MODEL` and `GEMINI_STRONG_MODEL`. FAST is used only when retrieval is confident, the thread is short, and the question is not ambiguous, conflicting, or instruction-like. Otherwise the router picks STRONG. If the chosen model errors, times out, or returns 429 after the existing Gemini backoff, the other tier is tried once. Only then does the inbox show the existing unavailable state. The chosen tier, served model, reason codes, fallback flag, latency, and tokens are stored on the draft. Eval runs can force ROUTER, FAST, or STRONG and report quality, latency, and estimated cost per route.
+
+**Trade-offs**
+A second LLM call to classify difficulty would add latency and cost on every draft, including the easy ones the router is meant to keep cheap. Rules can mis-route a hard question that happens to retrieve well; that is why multi-intent wording, close retrieval scores, and conflicting policy windows force STRONG. The fake runtime still answers every route the same way, so CI stays deterministic and live Gemini comparisons need a real key.

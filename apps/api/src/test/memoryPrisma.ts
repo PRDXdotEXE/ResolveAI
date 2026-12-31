@@ -93,6 +93,7 @@ export type EvalRunRecord = {
   promptVersion: string;
   chatModel: string;
   embeddingModel: string;
+  routeMode: string;
   status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   totalCases: number;
   scoredCases: number;
@@ -106,6 +107,8 @@ export type EvalRunRecord = {
   keyPointCoverage: number | null;
   refusalAccuracy: number | null;
   categoryBreakdown: unknown;
+  routeBreakdown: unknown;
+  fallbackRate: number | null;
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   totalInputTokens: number;
@@ -217,6 +220,10 @@ export type EvalCaseResultRecord = {
   estimatedCostUsd: number;
   error: string | null;
   errorKind: 'RATE_LIMIT' | 'TIMEOUT' | 'PROVIDER' | 'INFRA' | null;
+  routeTier: string | null;
+  routeModel: string | null;
+  routeFallback: boolean;
+  routeReasons: string[];
   createdAt: Date;
 };
 
@@ -756,14 +763,22 @@ export function createMemoryPrisma(): MemoryPrisma {
         where,
         orderBy,
       }: {
-        where?: { conversationId?: string; status?: AiDraftStatus };
+        where?: {
+          conversationId?: string;
+          status?: AiDraftStatus;
+          createdAt?: { gte?: Date };
+        };
         orderBy?: Array<{ createdAt?: 'asc' | 'desc'; id?: 'asc' | 'desc' }>;
+        select?: unknown;
       } = {}): Promise<AiDraftRecord[]> => {
         let rows = drafts.filter((draft) => {
           if (where?.conversationId && draft.conversationId !== where.conversationId) {
             return false;
           }
           if (where?.status && draft.status !== where.status) {
+            return false;
+          }
+          if (where?.createdAt?.gte && draft.createdAt < where.createdAt.gte) {
             return false;
           }
           return true;
@@ -999,6 +1014,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           promptVersion: string;
           chatModel: string;
           embeddingModel: string;
+          routeMode?: string;
           status?: 'RUNNING' | 'COMPLETED' | 'FAILED';
           totalCases?: number;
           offlineDemo?: boolean;
@@ -1011,6 +1027,7 @@ export function createMemoryPrisma(): MemoryPrisma {
           promptVersion: data.promptVersion,
           chatModel: data.chatModel,
           embeddingModel: data.embeddingModel,
+          routeMode: data.routeMode ?? 'ROUTER',
           status: data.status ?? 'RUNNING',
           totalCases: data.totalCases ?? 0,
           scoredCases: 0,
@@ -1024,6 +1041,8 @@ export function createMemoryPrisma(): MemoryPrisma {
           keyPointCoverage: null,
           refusalAccuracy: null,
           categoryBreakdown: [],
+          routeBreakdown: [],
+          fallbackRate: null,
           avgLatencyMs: null,
           p95LatencyMs: null,
           totalInputTokens: 0,
@@ -1090,9 +1109,22 @@ export function createMemoryPrisma(): MemoryPrisma {
       create: async ({
         data,
       }: {
-        data: Omit<EvalCaseResultRecord, 'id' | 'createdAt'>;
+        data: Omit<
+          EvalCaseResultRecord,
+          'id' | 'createdAt' | 'routeTier' | 'routeModel' | 'routeFallback' | 'routeReasons'
+        > &
+          Partial<
+            Pick<
+              EvalCaseResultRecord,
+              'routeTier' | 'routeModel' | 'routeFallback' | 'routeReasons'
+            >
+          >;
       }): Promise<EvalCaseResultRecord> => {
         const result: EvalCaseResultRecord = {
+          routeTier: null,
+          routeModel: null,
+          routeFallback: false,
+          routeReasons: [],
           ...data,
           id: nextId('evalresult'),
           createdAt: now(),

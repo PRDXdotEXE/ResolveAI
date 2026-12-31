@@ -11,8 +11,16 @@ export type LlmGenerationResult = {
   model: string;
 };
 
+export type LlmGenerateOptions = {
+  model?: string;
+};
+
 export type LlmProvider = {
-  generateDraft(prompt: string, signal?: AbortSignal): Promise<LlmGenerationResult>;
+  generateDraft(
+    prompt: string,
+    signal?: AbortSignal,
+    options?: LlmGenerateOptions,
+  ): Promise<LlmGenerationResult>;
 };
 
 export type AiRuntime = {
@@ -22,6 +30,8 @@ export type AiRuntime = {
   topK: number;
   minSimilarity: number;
   chatModel: string;
+  fastModel: string;
+  strongModel: string;
   embeddingModel: string;
   draftRateLimit: { limit: number; windowMs: number };
   kbRateLimit: { limit: number; windowMs: number };

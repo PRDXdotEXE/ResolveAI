@@ -25,9 +25,17 @@ import { isOfflineDemoRuntime } from '../evals/replayMetrics.js';
 import { detectPromptInjection } from './injection.js';
 import { redactPersonalDetails, snippet } from './redact.js';
 import { retrieveChunksForQuery, type RetrievedChunk } from './retrieve.js';
+import {
+  collectRouteSignals,
+  decideRoute,
+  otherTier,
+  routeChipSummary,
+  type RouteDecision,
+} from './router.js';
 import { isOutOfScopeQuestion } from './scope.js';
 import { withTimeout } from './timeout.js';
-import type { AiRuntime } from './types.js';
+import type { AiRuntime, LlmGenerationResult } from './types.js';
+import type { DraftRoute, ModelTier, RouteReason } from '@resolveai/shared';
 
 export type GroundedReplyInput = {
   subject: string;
@@ -37,6 +45,7 @@ export type GroundedReplyInput = {
   conversationId?: string;
   learningEnabled?: boolean;
   excludeExampleIds?: string[];
+  forceTier?: ModelTier | null;
 };
 
 export type GroundedReplyResult = {
@@ -50,6 +59,7 @@ export type GroundedReplyResult = {
   embeddingTokens: number;
   model: string | null;
   shortCircuited: boolean;
+  route: DraftRoute | null;
 };
 
 export async function generateGroundedReply(
@@ -71,6 +81,7 @@ export async function generateGroundedReply(
       embeddingTokens: 0,
       model: null,
       shortCircuited: true,
+      route: null,
     };
   }
 
@@ -90,6 +101,7 @@ export async function generateGroundedReply(
       embeddingTokens: 0,
       model: null,
       shortCircuited: true,
+      route: null,
     };
   }
 
@@ -135,6 +147,7 @@ export async function generateGroundedReply(
       embeddingTokens,
       model: null,
       shortCircuited: true,
+      route: null,
     };
   }
 
@@ -152,6 +165,7 @@ export async function generateGroundedReply(
       embeddingTokens,
       model: null,
       shortCircuited: true,
+      route: null,
     };
   }
 
@@ -178,14 +192,22 @@ export async function generateGroundedReply(
     lessons: learning.lessons,
   });
 
+  const decision = decideRoute(
+    collectRouteSignals({
+      question: input.latestCustomerMessage,
+      threadLength: input.messages.length,
+      retrieved,
+    }),
+    { FAST: ai.fastModel, STRONG: ai.strongModel },
+    input.forceTier,
+  );
+
   try {
-    const generated = await withTimeout(ai.timeoutMs, (signal) =>
-      ai.llm.generateDraft(prompt, signal),
-    );
+    const generated = await generateWithFallback(ai, prompt, decision);
 
     let grounded: GroundedDraft;
     try {
-      grounded = groundDraftCitations(parseGeminiDraftOutput(generated.raw), retrieved);
+      grounded = groundDraftCitations(parseGeminiDraftOutput(generated.result.raw), retrieved);
     } catch {
       grounded = refusalDraft(
         'The model returned a draft that failed structured validation.',
@@ -197,13 +219,15 @@ export async function generateGroundedReply(
       retrieved,
       learnedExamples: learning.examples,
       learnedLessons: learning.lessons,
-      latencyMs: generated.latencyMs,
-      promptTokens: generated.promptTokens ?? estimateTokens(prompt),
+      latencyMs: generated.result.latencyMs,
+      promptTokens: generated.result.promptTokens ?? estimateTokens(prompt),
       completionTokens:
-        generated.completionTokens ?? estimateTokens(String(generated.raw ?? '')),
+        generated.result.completionTokens ??
+        estimateTokens(String(generated.result.raw ?? '')),
       embeddingTokens,
-      model: generated.model,
+      model: generated.result.model,
       shortCircuited: false,
+      route: generated.route,
     };
   } catch (error) {
     if (error instanceof AppError) {
@@ -215,6 +239,66 @@ export async function generateGroundedReply(
         : 'Failed to generate an AI draft';
     throw new AppError(502, 'AI_PROVIDER_ERROR', message);
   }
+}
+
+async function generateWithFallback(
+  ai: AiRuntime,
+  prompt: string,
+  decision: RouteDecision,
+): Promise<{ result: LlmGenerationResult; route: DraftRoute }> {
+  try {
+    const result = await withTimeout(ai.timeoutMs, (signal) =>
+      ai.llm.generateDraft(prompt, signal, { model: decision.model }),
+    );
+    return {
+      result,
+      route: toDraftRoute(decision, decision.chosenTier, result.model, false),
+    };
+  } catch (firstError) {
+    const fallbackTier = otherTier(decision.chosenTier);
+    const fallbackModel =
+      fallbackTier === 'FAST' ? ai.fastModel : ai.strongModel;
+    try {
+      const result = await withTimeout(ai.timeoutMs, (signal) =>
+        ai.llm.generateDraft(prompt, signal, { model: fallbackModel }),
+      );
+      return {
+        result,
+        route: toDraftRoute(decision, fallbackTier, result.model, true),
+      };
+    } catch {
+      if (firstError instanceof AppError) {
+        throw firstError;
+      }
+      const message =
+        firstError instanceof Error && firstError.message
+          ? firstError.message
+          : 'Failed to generate an AI draft';
+      throw new AppError(502, 'AI_PROVIDER_ERROR', message);
+    }
+  }
+}
+
+function toDraftRoute(
+  decision: RouteDecision,
+  servedTier: ModelTier,
+  model: string,
+  fallback: boolean,
+): DraftRoute {
+  const reasons: RouteReason[] = decision.reasons;
+  return {
+    chosenTier: decision.chosenTier,
+    servedTier,
+    model,
+    reasons,
+    fallback,
+    summary: routeChipSummary({
+      chosenTier: decision.chosenTier,
+      servedTier,
+      reasons,
+      fallback,
+    }),
+  };
 }
 
 export function estimateTokens(text: string): number {

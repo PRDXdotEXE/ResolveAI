@@ -17,7 +17,8 @@
     "test:load": "tsx src/load/cli.ts",
     "eval": "tsx src/evals/cli.ts",
     "eval:ci": "tsx src/evals/cli.ts --ci",
-    "eval:live": "tsx src/evals/cli.ts --live"
+    "eval:live": "tsx src/evals/cli.ts --live",
+    "eval:compare": "tsx src/evals/cli.ts --compare"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

@@ -178,6 +178,7 @@ This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-aw
 | `pnpm db:reset`               | Drop, migrate, and seed the local database           |
 | `pnpm test:load`              | Run the Socket.IO + REST concurrency benchmark       |
 | `pnpm eval` / `pnpm eval:ci`  | Run the golden eval suite and print per-metric scores |
+| `pnpm eval -- --compare`      | Compare router vs always-STRONG vs always-FAST on the same cases |
 | `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres + pgvector              |
 | `pnpm db:deploy`              | Generate Prisma Client and apply migrations          |
 | `pnpm db:seed`                | Upsert demo accounts, KB docs, and golden eval cases |
@@ -193,7 +194,9 @@ Copy `.env.example`. Use placeholder values only; never commit secrets.
 | `JWT_SECRET`             | JWT signing secret                               | `replace-with-a-long-random-string`                                       |
 | `NEXT_PUBLIC_API_URL`    | Browser API origin                               | `http://localhost:4000`                                                   |
 | `GEMINI_API_KEY`         | Gemini API key for embeddings, drafts, and evals | `your-gemini-api-key`                                                     |
-| `GEMINI_CHAT_MODEL`      | Chat model override                              | `gemini-3.5-flash-lite`                                                   |
+| `GEMINI_CHAT_MODEL`      | Default chat model; also the FAST draft tier     | `gemini-3.5-flash-lite`                                                   |
+| `GEMINI_FAST_MODEL`      | Fast/cheap draft model                           | `gemini-3.5-flash-lite`                                                   |
+| `GEMINI_STRONG_MODEL`    | Stronger draft model for harder questions        | `gemini-3.8-flash`                                                        |
 | `GEMINI_EMBEDDING_MODEL` | Embedding model override                         | `gemini-embedding-001`                                                    |
 | `AI_TIMEOUT_MS`          | Gemini request timeout                           | `15000`                                                                   |
 | `LEARNING_ENABLED`       | Include past approved replies in draft prompts   | `true`                                                                    |

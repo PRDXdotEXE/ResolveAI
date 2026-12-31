@@ -135,7 +135,8 @@ describe('eval engine', () => {
           };
         }
         draftCalls += 1;
-        if (draftCalls === 1) {
+        // The first case fails on the chosen model and on the fallback tier.
+        if (draftCalls <= 2) {
           throw new Error('Gemini request failed with status 429');
         }
         return {

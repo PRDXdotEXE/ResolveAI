@@ -5,6 +5,7 @@ import {
   DEFAULT_GEMINI_EMBEDDING_MODEL,
   createGeminiProviders,
 } from './gemini.js';
+import { readRouteModels } from './router.js';
 import { readAiTimeoutMs } from './timeout.js';
 import type { AiRuntime } from './types.js';
 
@@ -18,11 +19,14 @@ export function readGeminiEmbeddingModel(): string {
 
 export function createDefaultAiRuntime(): AiRuntime {
   const timeoutMs = readAiTimeoutMs();
+  const routeModels = readRouteModels();
   const defaults = {
     timeoutMs,
     topK: 4,
     minSimilarity: 0.35,
     chatModel: readGeminiChatModel(),
+    fastModel: routeModels.FAST,
+    strongModel: routeModels.STRONG,
     embeddingModel: readGeminiEmbeddingModel(),
     draftRateLimit: { limit: 10, windowMs: 60_000 },
     kbRateLimit: { limit: 20, windowMs: 60_000 },
@@ -30,14 +34,26 @@ export function createDefaultAiRuntime(): AiRuntime {
   };
 
   if (process.env.NODE_ENV === 'test') {
-    return createFakeAiRuntime(defaults);
+    return createFakeAiRuntime({
+      ...defaults,
+      chatModel: 'fake-gemini',
+      fastModel: 'fake-gemini-fast',
+      strongModel: 'fake-gemini-strong',
+      embeddingModel: 'fake-embedding',
+    });
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     // Local/dev and Cloud Agents run offline with the deterministic fake runtime.
     if (process.env.NODE_ENV !== 'production') {
-      return createFakeAiRuntime(defaults);
+      return createFakeAiRuntime({
+        ...defaults,
+        chatModel: 'fake-gemini',
+        fastModel: 'fake-gemini-fast',
+        strongModel: 'fake-gemini-strong',
+        embeddingModel: 'fake-embedding',
+      });
     }
     return {
       ...defaults,

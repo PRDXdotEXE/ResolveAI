@@ -1,8 +1,11 @@
-import type {
-  LearningInsights,
-  LearningRange,
-  ReplyExampleCategory,
-  ReplyExampleOutcome,
+import {
+  DraftRouteSchema,
+  type DraftRoute,
+  type LearningInsights,
+  type LearningRange,
+  type LearningRoutingStats,
+  type ReplyExampleCategory,
+  type ReplyExampleOutcome,
 } from '@resolveai/shared';
 import type { PrismaClient } from '../generated/prisma/client.js';
 
@@ -36,8 +39,85 @@ export async function getLearningInsights(
     Array.isArray(memory.__replyExamples)
       ? memoryInsights(memory.__replyExamples, start)
       : await sqlInsights(db, start);
+  const routing = await loadRoutingStats(db, start);
 
-  return buildInsights(range, start, now, source);
+  return {
+    ...buildInsights(range, start, now, source),
+    routing,
+  };
+}
+
+async function loadRoutingStats(
+  db: PrismaClient,
+  start: Date | null,
+): Promise<LearningRoutingStats> {
+  const drafts = await db.aiDraft.findMany({
+    where: start ? { createdAt: { gte: start } } : undefined,
+    select: { latencyMs: true, generationMeta: true, createdAt: true },
+  });
+
+  let fastCount = 0;
+  let strongCount = 0;
+  let skippedCount = 0;
+  let fallbackCount = 0;
+  const latencies: number[] = [];
+  const fastLatencies: number[] = [];
+  const strongLatencies: number[] = [];
+
+  for (const draft of drafts) {
+    const route = readDraftRoute(draft.generationMeta);
+    if (!route) {
+      skippedCount += 1;
+      continue;
+    }
+    if (route.servedTier === 'FAST') {
+      fastCount += 1;
+      if (typeof draft.latencyMs === 'number') {
+        fastLatencies.push(draft.latencyMs);
+      }
+    } else {
+      strongCount += 1;
+      if (typeof draft.latencyMs === 'number') {
+        strongLatencies.push(draft.latencyMs);
+      }
+    }
+    if (route.fallback) {
+      fallbackCount += 1;
+    }
+    if (typeof draft.latencyMs === 'number') {
+      latencies.push(draft.latencyMs);
+    }
+  }
+
+  const routed = fastCount + strongCount;
+  return {
+    totalDrafts: drafts.length,
+    fastCount,
+    strongCount,
+    skippedCount,
+    fallbackCount,
+    fastShare: rate(fastCount, routed),
+    strongShare: rate(strongCount, routed),
+    fallbackRate: rate(fallbackCount, routed),
+    avgLatencyMs: averageOrNull(latencies),
+    avgFastLatencyMs: averageOrNull(fastLatencies),
+    avgStrongLatencyMs: averageOrNull(strongLatencies),
+  };
+}
+
+function readDraftRoute(generationMeta: unknown): DraftRoute | null {
+  if (!generationMeta || typeof generationMeta !== 'object' || !('route' in generationMeta)) {
+    return null;
+  }
+  const parsed = DraftRouteSchema.safeParse(generationMeta.route);
+  return parsed.success ? parsed.data : null;
+}
+
+function averageOrNull(values: number[]): number | null {
+  if (values.length === 0) {
+    return null;
+  }
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 function rangeStart(range: LearningRange, now: Date): Date | null {
@@ -190,7 +270,7 @@ function buildInsights(
     reasons: ReasonCountRow[];
     avgEditChangeRatio: number | null;
   },
-): LearningInsights {
+): Omit<LearningInsights, 'routing'> {
   const outcomes = {
     approved: countFor(source.outcomes, 'APPROVED'),
     edited: countFor(source.outcomes, 'EDITED'),

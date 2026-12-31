@@ -18,6 +18,7 @@
     "eval": "pnpm --filter @resolveai/api eval",
     "eval:ci": "pnpm --filter @resolveai/api eval:ci",
     "eval:live": "pnpm --filter @resolveai/api eval:live",
+    "eval:compare": "pnpm --filter @resolveai/api eval -- --compare",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @resolveai/api prisma:migrate",

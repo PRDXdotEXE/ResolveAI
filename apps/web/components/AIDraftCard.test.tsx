@@ -36,6 +36,14 @@ const draft: AiDraft = {
   reviewedById: null,
   reviewedAt: null,
   createdAt: '2026-12-27T10:05:00.000Z',
+  route: {
+    chosenTier: 'FAST',
+    servedTier: 'FAST',
+    model: 'fake-gemini-fast',
+    reasons: ['HIGH_RETRIEVAL_CONFIDENCE'],
+    fallback: false,
+    summary: 'Fast model, high retrieval confidence',
+  },
 };
 
 describe('AIDraftCard', () => {
@@ -58,6 +66,7 @@ describe('AIDraftCard', () => {
     ).toBeVisible();
     expect(screen.getByRole('button', { name: '[1] Refund Policy' })).toBeVisible();
     expect(screen.queryByText(/cmy7h64zi00043ge0qvczu9gy/)).toBeNull();
+    expect(screen.getByText('Fast model, high retrieval confidence')).toBeVisible();
   });
 
   it('asks the parent to edit in the composer', async () => {
