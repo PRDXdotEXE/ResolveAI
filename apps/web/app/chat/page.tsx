@@ -13,7 +13,7 @@ import { NewConversationModal } from '@/components/NewConversationModal';
 import { ConversationStatusBadge } from '@/components/StatusBadge';
 import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
-import { userFacingError } from '@/lib/errors';
+import { socketUserFacingError, userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
   joinConversation,
@@ -369,7 +369,7 @@ export default function CustomerChatPage() {
           clientMessageId,
         });
         if (!ack.ok) {
-          throw new Error(ack.error.message);
+          throw new Error(socketUserFacingError(ack.error));
         }
         setMessages((current) =>
           replaceOptimisticMessage(current, clientMessageId, ack.message),

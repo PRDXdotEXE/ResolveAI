@@ -10,6 +10,7 @@ import {
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { AppError } from './errors.js';
 import { summarizeEdit } from './rag/editDiff.js';
+import { redactPersonalDetails } from './rag/redact.js';
 import { toVectorLiteral } from './rag/similarity.js';
 import { withTimeout } from './rag/timeout.js';
 import type { AiRuntime } from './rag/types.js';
@@ -86,7 +87,7 @@ export async function labelReviewedDraft(
       sentReply,
       outcome,
       category: labeled.category,
-      lesson: labeled.lesson,
+      lesson: labeled.lesson ? redactPersonalDetails(labeled.lesson) : null,
       rejectReason,
       changeRatio,
       active: true,
@@ -98,7 +99,7 @@ export async function labelReviewedDraft(
       sentReply,
       outcome,
       category: labeled.category,
-      lesson: labeled.lesson,
+      lesson: labeled.lesson ? redactPersonalDetails(labeled.lesson) : null,
       rejectReason,
       changeRatio,
       labeledAt,
@@ -288,10 +289,10 @@ export function buildLabelPrompt(input: {
     `Allowed category values: ${ReplyExampleCategorySchema.options.join(', ')}.`,
     'lesson must be one short sentence a later draft can follow, or null.',
     `Outcome: ${input.outcome}`,
-    `Customer message: ${input.customerMessage}`,
-    `Original draft: ${input.originalDraft}`,
-    `Final reply: ${input.finalText ?? '(none)'}`,
-    `Reject reason: ${input.rejectReason ?? '(none)'}`,
+    `Customer message: ${redactPersonalDetails(input.customerMessage)}`,
+    `Original draft: ${redactPersonalDetails(input.originalDraft)}`,
+    `Final reply: ${redactPersonalDetails(input.finalText ?? '(none)')}`,
+    `Reject reason: ${redactPersonalDetails(input.rejectReason ?? '(none)')}`,
   ].join('\n');
 }
 

@@ -8,6 +8,7 @@ import {
 } from './learningRetrieve.js';
 import { buildDraftPrompt, EXAMPLES_CHAR_BUDGET } from './prompt.js';
 import { hashEmbed } from './fake.js';
+import { buildLabelPrompt } from '../learning.js';
 import { redactPersonalDetails } from './redact.js';
 
 const REFUND_QUESTION = 'Can I get a refund if I still have the receipt?';
@@ -70,6 +71,22 @@ describe('learning feedback into drafts', () => {
     ).toBe(
       'Email [redacted email] or call [redacted phone] about [redacted order].',
     );
+  });
+
+  it('redacts PII before a reviewed reply is labeled for reuse', () => {
+    const prompt = buildLabelPrompt({
+      customerMessage: 'Call 9812345678 or email casey@example.com',
+      originalDraft: 'We can help.',
+      finalText: 'Please write to casey@example.com or card 4111111111111111.',
+      rejectReason: null,
+      outcome: 'EDITED',
+    });
+    expect(prompt).toContain('[redacted phone]');
+    expect(prompt).toContain('[redacted email]');
+    expect(prompt).toContain('[redacted card]');
+    expect(prompt).not.toContain('9812345678');
+    expect(prompt).not.toContain('casey@example.com');
+    expect(prompt).not.toContain('4111111111111111');
   });
 
   it('adds style-only examples and lessons, and respects the character budget', () => {

@@ -32,10 +32,19 @@ import {
   emitMessageNew,
   type InboxServer,
 } from '../realtime/emit.js';
+import {
+  consumeRateLimit,
+  createMemoryRateLimiter,
+  DEFAULT_MESSAGE_RATE_LIMIT,
+  rateLimitKey,
+  sendRateLimited,
+  type MemoryRateLimiter,
+} from '../middleware/rateLimit.js';
 
 export function createConversationsRouter(
   db: PrismaClient,
   getIo?: () => InboxServer | undefined,
+  messageLimiter: MemoryRateLimiter = createMemoryRateLimiter(DEFAULT_MESSAGE_RATE_LIMIT),
 ): ExpressRouter {
   const conversationsRouter: ExpressRouter = Router();
   const requireAuth = createRequireAuth(db);
@@ -46,6 +55,16 @@ export function createConversationsRouter(
     try {
       const user = requireUser(req.user);
       const input = parseWithSchema(CreateConversationRequestSchema, req.body);
+      if (input.initialMessage) {
+        const decision = consumeRateLimit(
+          messageLimiter,
+          rateLimitKey(user.id, req.ip),
+        );
+        if (!decision.ok) {
+          sendRateLimited(res, decision.retryAfterSec);
+          return;
+        }
+      }
 
       const conversation = await db.conversation.create({
         data: {
@@ -174,6 +193,14 @@ export function createConversationsRouter(
   conversationsRouter.post('/:id/messages', async (req, res, next) => {
     try {
       const user = requireUser(req.user);
+      const decision = consumeRateLimit(
+        messageLimiter,
+        rateLimitKey(user.id, req.ip),
+      );
+      if (!decision.ok) {
+        sendRateLimited(res, decision.retryAfterSec);
+        return;
+      }
       const result = await createConversationMessage(
         db,
         user,

@@ -39,6 +39,9 @@ export function userFacingError(error: unknown): string {
     if (/failed to fetch|networkerror|load failed/i.test(error.message)) {
       return 'Could not reach the ResolveAI API. Check that the server is running.';
     }
+    if (/too many requests/i.test(error.message)) {
+      return 'Too many requests. Please wait a moment and try again.';
+    }
     return error.message;
   }
 
@@ -61,13 +64,27 @@ export function friendlyApiMessage(error: ApiClientError): string {
   if (error.status === 409 || error.code === 'CONFLICT') {
     return error.message || 'That action is no longer available.';
   }
+  if (
+    error.code === 'AI_PROVIDER_ERROR' ||
+    error.code === 'AI_INVALID_RESPONSE' ||
+    error.code === 'AI_TIMEOUT' ||
+    error.code === 'AI_UNAVAILABLE' ||
+    error.status === 502 ||
+    error.status === 504
+  ) {
+    return 'AI draft unavailable. Reply manually or retry.';
+  }
   if (error.status === 503) {
     return error.message || 'The API is temporarily unavailable.';
   }
-  if (error.code === 'AI_PROVIDER_ERROR' || error.code === 'AI_INVALID_RESPONSE') {
-    return error.message || 'The AI draft service could not complete this request.';
-  }
   return error.message || 'The request failed. Please try again.';
+}
+
+export function socketUserFacingError(error: { code: string; message: string }): string {
+  if (error.code === 'RATE_LIMITED') {
+    return 'Too many requests. Please wait a moment and try again.';
+  }
+  return userFacingError(new Error(error.message));
 }
 
 export function isApiClientError(error: unknown): error is ApiClientError {

@@ -24,7 +24,7 @@ import { useResolveSocket } from '@/hooks/useResolveSocket';
 import { api } from '@/lib/api';
 import { listAllConversations } from '@/lib/list-all';
 import { stripCitationIds } from '@/lib/citation-text';
-import { userFacingError } from '@/lib/errors';
+import { socketUserFacingError, userFacingError } from '@/lib/errors';
 import { formatRelativeTime, previewText } from '@/lib/format';
 import {
   matchesConversationQuery,
@@ -48,8 +48,12 @@ import {
   applyReadReceipt,
   createOptimisticMessage,
   createRequestGate,
+  AI_DRAFT_UNAVAILABLE_MESSAGE,
   inboxDraftArea,
+  inboxDraftView,
   isAgentRole,
+  isAiDraftFailure,
+  type DraftGenerationState,
   lastPersistedMessageId,
   latestDraft,
   latestMessage,
@@ -110,7 +114,9 @@ function AgentInboxPage() {
   const [loadingList, setLoadingList] = useState(false);
   const [loadingThread, setLoadingThread] = useState(false);
   const [sending, setSending] = useState(false);
-  const [generating, setGenerating] = useState(false);
+  const [generation, setGeneration] = useState<DraftGenerationState>({
+    status: 'idle',
+  });
   const [acting, setActing] = useState(false);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -130,6 +136,8 @@ function AgentInboxPage() {
     drafts,
     customerId: selected?.customerId,
   });
+  const draftView = inboxDraftView({ area: draftArea, generation });
+  const generating = draftView.status === 'generating';
   const visibleConversations = useMemo(() => {
     if (!user) {
       return conversations;
@@ -227,6 +235,7 @@ function AgentInboxPage() {
       setLoadingThread(true);
       setThreadError(null);
       setDraftError(null);
+      setGeneration({ status: 'idle' });
       setEditingDraftId(null);
       setComposer('');
       try {
@@ -481,7 +490,7 @@ function AgentInboxPage() {
           clientMessageId,
         });
         if (!ack.ok) {
-          throw new Error(ack.error.message);
+          throw new Error(socketUserFacingError(ack.error));
         }
         setMessages((current) =>
           replaceOptimisticMessage(current, clientMessageId, ack.message),
@@ -533,16 +542,24 @@ function AgentInboxPage() {
     if (!token || !selectedId) {
       return;
     }
-    setGenerating(true);
+    setGeneration({ status: 'generating' });
     setDraftError(null);
     try {
       const result = await api.drafts.generate(token, selectedId);
       setDrafts((current) => upsertDraft(current, result.draft));
       setEditingDraftId(null);
+      setGeneration({ status: 'idle' });
     } catch (caught) {
+      if (isAiDraftFailure(caught)) {
+        setGeneration({
+          status: 'unavailable',
+          message: AI_DRAFT_UNAVAILABLE_MESSAGE,
+        });
+        setDraftError(AI_DRAFT_UNAVAILABLE_MESSAGE);
+        return;
+      }
+      setGeneration({ status: 'idle' });
       setDraftError(userFacingError(caught));
-    } finally {
-      setGenerating(false);
     }
   }
 
@@ -840,13 +857,14 @@ function AgentInboxPage() {
                 peerLabel={selected.subject}
               />
             )}
-            {draftArea.visible ? (
+            {draftView.status !== 'hidden' ? (
               <AIDraftCard
                 key={draftArea.draft?.id ?? 'generate'}
                 draft={draftArea.draft}
                 generating={generating}
                 acting={acting}
                 error={draftError}
+                unavailable={draftView.status === 'unavailable'}
                 onGenerate={() => void handleGenerate()}
                 onApprove={() => void handleApprove()}
                 onEdit={handleEdit}

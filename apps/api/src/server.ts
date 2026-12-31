@@ -8,6 +8,11 @@ import type { AiRuntime } from './lib/rag/types.js';
 import { createApp } from './app.js';
 import type { InboxServer } from './realtime/emit.js';
 import { attachSocketServer, createInboxServer } from './realtime/socket.js';
+import {
+  createAppRateLimiters,
+  readRateLimitSettings,
+  type RateLimitSettings,
+} from './middleware/rateLimit.js';
 
 export type RealtimeServer = {
   app: Express;
@@ -18,15 +23,18 @@ export type RealtimeServer = {
 export function createRealtimeServer(
   db: PrismaClient = prisma,
   ai: AiRuntime = createDefaultAiRuntime(),
+  rateLimits?: Partial<RateLimitSettings>,
 ): RealtimeServer {
   const ioHolder: { current?: InboxServer } = {};
-  const app = createApp(db, () => ioHolder.current, ai);
+  const runtime = ai ?? createDefaultAiRuntime();
+  const limiters = createAppRateLimiters(readRateLimitSettings(rateLimits));
+  const app = createApp(db, () => ioHolder.current, runtime, { limiters });
   const httpServer = createServer(app);
   const io = createInboxServer(
     httpServer,
     readWebOrigins(),
   );
   ioHolder.current = io;
-  attachSocketServer(io, db);
+  attachSocketServer(io, db, limiters.message);
   return { app, httpServer, io };
 }

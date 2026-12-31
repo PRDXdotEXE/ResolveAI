@@ -476,6 +476,51 @@ describe('Socket.IO inbox', () => {
     });
   });
 
+  it('rate limits socket message sends and shares the HTTP bucket', async () => {
+    await closeRealtime(realtime);
+    realtime = createRealtimeServer(db, undefined, {
+      message: { limit: 1, windowMs: 60_000 },
+    });
+    const port = await listen(realtime);
+    url = `http://127.0.0.1:${port}`;
+
+    const customer = await registerCustomer('limit@example.com');
+    const conversation = await createConversation(customer.token, 'Limit');
+    const socket = await connectAuthed(customer.token);
+    await emitAck(socket, 'conversation:join', {
+      conversationId: conversation.id,
+    });
+
+    const first = MessageSendAckSchema.parse(
+      await emitAck(socket, 'message:send', {
+        conversationId: conversation.id,
+        body: 'First',
+        clientMessageId: 'limit-1',
+      }),
+    );
+    const second = MessageSendAckSchema.parse(
+      await emitAck(socket, 'message:send', {
+        conversationId: conversation.id,
+        body: 'Second',
+        clientMessageId: 'limit-2',
+      }),
+    );
+    const http = await request(realtime.httpServer)
+      .post(`/api/conversations/${conversation.id}/messages`)
+      .set('Authorization', `Bearer ${customer.token}`)
+      .send({ body: 'Third', clientMessageId: 'limit-3' });
+
+    expect(first.ok).toBe(true);
+    expect(second).toEqual({
+      ok: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many requests. Please try again later.',
+      },
+    });
+    expect(http.status).toBe(429);
+  });
+
   async function registerCustomer(
     email: string,
   ): Promise<{ token: string; userId: string }> {

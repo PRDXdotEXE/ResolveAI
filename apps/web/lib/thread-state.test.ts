@@ -10,6 +10,8 @@ import {
   createRequestGate,
   filterConversations,
   inboxDraftArea,
+  inboxDraftView,
+  isAiDraftFailure,
   lastPersistedMessageId,
   latestDraft,
   replaceOptimisticMessage,
@@ -233,6 +235,29 @@ describe('thread state helpers', () => {
       customerId: 'cust',
     });
     expect(next).toEqual({ visible: true, draft: null });
+  });
+
+  it('models an unavailable draft after a provider failure', () => {
+    const area = inboxDraftArea({
+      messages: [message({ id: 'm1', senderId: 'cust' })],
+      drafts: [],
+      customerId: 'cust',
+    });
+    expect(
+      inboxDraftView({
+        area,
+        generation: {
+          status: 'unavailable',
+          message: 'AI draft unavailable. Reply manually or retry.',
+        },
+      }),
+    ).toEqual({
+      status: 'unavailable',
+      draft: null,
+      message: 'AI draft unavailable. Reply manually or retry.',
+    });
+    expect(isAiDraftFailure({ status: 504, code: 'AI_TIMEOUT' })).toBe(true);
+    expect(isAiDraftFailure({ status: 429, code: 'RATE_LIMITED' })).toBe(false);
   });
 
   it('allows review actions only on PENDING drafts', () => {

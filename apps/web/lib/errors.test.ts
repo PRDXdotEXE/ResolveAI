@@ -32,4 +32,17 @@ describe('API error helpers', () => {
       /Could not reach the ResolveAI API/,
     );
   });
+
+  it('maps AI provider failures to a manual-reply fallback', () => {
+    expect(
+      friendlyApiMessage(
+        new ApiClientError(504, 'AI_TIMEOUT', 'The AI provider timed out'),
+      ),
+    ).toBe('AI draft unavailable. Reply manually or retry.');
+    expect(
+      friendlyApiMessage(
+        new ApiClientError(502, 'AI_PROVIDER_ERROR', 'Failed to generate an AI draft'),
+      ),
+    ).toBe('AI draft unavailable. Reply manually or retry.');
+  });
 });

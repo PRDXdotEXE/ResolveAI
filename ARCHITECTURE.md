@@ -141,3 +141,14 @@ On the live inbox, most demo learning threads ended with an unanswered customer 
 
 **Trade-offs**
 Rejecting a draft leaves Generate on screen so the agent can request another suggestion instead of being forced into a manual reply. Threads whose latest message is already from the agent stay quiet.
+
+### Entry #11 — Production safeguards for abuse, AI failure, and reused PII
+
+**Problem**
+The live demo sits on a public Render URL. Auth, chat sends, Gemini drafts, and knowledge-base uploads can be hammered. Gemini can time out or 429. Agent edits reused as learning examples can still contain emails, Nepali phone numbers, or card-like digits.
+
+**Decision**
+Keep the existing in-memory limiter and extend it to demo/login/register (per IP), customer and agent message sends over HTTP and Socket.IO (per user, shared bucket), plus the Gemini-backed draft, upload, and eval routes. `trust proxy` honors `X-Forwarded-For` only when the direct peer is loopback or a private hop, which is how Render presents the client. `/health` stays unlimited so the keep-alive never trips a limit. When draft generation fails, the inbox enters an explicit `unavailable` state: “AI draft unavailable. Reply manually or retry.” The composer stays usable, and no AI text is sent without agent approval. Learning reuse redacts emails, Nepali mobiles (`98XXXXXXXX`, `+977`), and card-like numbers before examples or labels go back into a prompt.
+
+**Trade-offs**
+An in-memory store is enough for one free Render instance and resets on restart, so a second instance would not share counters. Moving to Redis would mean storing the same `{ key, timestamps }` window in a shared `INCR`/`EXPIRE` or sorted-set, keyed the same way. Limits stay loose (30 auth attempts / 15 minutes / IP, 60 messages / minute / user) so a demo walkthrough and the 5-minute health ping succeed. Redaction is regex-based, so an unusual identifier can still slip through, and stored inbox rows keep the original customer text for the human agent.
