@@ -15,7 +15,8 @@ import type {
   PublicUser,
   RegisterRequest,
 } from '@resolveai/shared';
-import { api, warmApi } from '@/lib/api';
+import { api } from '@/lib/api';
+import { ensureApiConnection } from '@/lib/api-connection';
 import {
   clearStoredToken,
   readStoredToken,
@@ -42,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    warmApi();
+    void ensureApiConnection();
 
     async function restoreSession() {
       const stored = readStoredToken();

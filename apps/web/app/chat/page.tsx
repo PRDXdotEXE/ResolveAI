@@ -39,7 +39,7 @@ type PreviewMap = Record<string, { latest: Message | null; unread: number }>;
 
 export default function CustomerChatPage() {
   const { user, token, loading } = useAuth();
-  const { socket, connection } = useResolveSocket(token);
+  const { socket, connection, retry: retrySocket } = useResolveSocket(token);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -564,6 +564,15 @@ export default function CustomerChatPage() {
                     <div className="mt-1 flex items-center gap-2">
                       <ConversationStatusBadge status={selected.status} />
                       <ConnectionPill state={connection} />
+                      {connection === 'timed_out' ? (
+                        <button
+                          type="button"
+                          onClick={retrySocket}
+                          className="h-8 rounded-md border border-[var(--border)] bg-white px-2 text-xs font-semibold"
+                        >
+                          Retry
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </div>

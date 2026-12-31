@@ -70,10 +70,15 @@ import {
   type ReplayRunDetailResponse,
   type ReplayRunListResponse,
 } from '@resolveai/shared';
+import {
+  API_REQUEST_TIMEOUT_MS,
+  noteApiUnreachable,
+  waitForApiConnection,
+} from './api-connection';
 import { getApiBaseUrl } from './config';
 import { ApiClientError, parseApiErrorBody } from './errors';
 
-const AUTH_TIMEOUT_MS = 120_000;
+const AUTH_TIMEOUT_MS = API_REQUEST_TIMEOUT_MS;
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -103,11 +108,9 @@ async function requestOnce<T>(
     }
   }
 
-  const controller = options.timeoutMs ? new AbortController() : null;
-  const timer =
-    controller && options.timeoutMs
-      ? setTimeout(() => controller.abort(), options.timeoutMs)
-      : null;
+  const timeoutMs = options.timeoutMs ?? API_REQUEST_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
   try {
@@ -119,7 +122,7 @@ async function requestOnce<T>(
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: controller?.signal,
+      signal: controller.signal,
     });
   } catch {
     throw new ApiClientError(
@@ -128,9 +131,7 @@ async function requestOnce<T>(
       'Could not reach the ResolveAI API. Check that the server is running.',
     );
   } finally {
-    if (timer) {
-      clearTimeout(timer);
-    }
+    clearTimeout(timer);
   }
 
   if (response.status === 204) {
@@ -177,6 +178,23 @@ async function requestOnce<T>(
   }
 }
 
+function isTransientFailure(error: unknown): boolean {
+  return (
+    (error instanceof ApiClientError &&
+      (error.status === 0 || isTransientStatus(error.status))) ||
+    error instanceof TypeError
+  );
+}
+
+function canRetryAfterWake(path: string, options: RequestOptions): boolean {
+  if (options.retryTransient === true) {
+    return true;
+  }
+  // Safe reads may wait for a waking instance. Writes that can duplicate a
+  // message, conversation, or draft stay manual.
+  return (options.method ?? 'GET') === 'GET' && path !== '/health';
+}
+
 async function request<T>(
   path: string,
   schema: { parse: (value: unknown) => T } | null,
@@ -185,12 +203,12 @@ async function request<T>(
   try {
     return await requestOnce(path, schema, options);
   } catch (error) {
-    const transient =
-      options.retryTransient === true &&
-      ((error instanceof ApiClientError &&
-        (error.status === 0 || isTransientStatus(error.status))) ||
-        error instanceof TypeError);
-    if (!transient) {
+    if (!canRetryAfterWake(path, options) || !isTransientFailure(error)) {
+      throw error;
+    }
+    noteApiUnreachable();
+    const recovered = await waitForApiConnection();
+    if (!recovered) {
       throw error;
     }
     return requestOnce(path, schema, options);
@@ -206,9 +224,7 @@ export const api = {
   health: {
     get(): Promise<HealthResponse> {
       return request('/health', HealthResponseSchema, {
-        allowStatuses: [503],
         timeoutMs: AUTH_TIMEOUT_MS,
-        retryTransient: true,
       });
     },
   },

@@ -152,17 +152,36 @@ Prefer Neon’s pooled connection string (`-pooler` in the hostname) for `DATABA
 
 ## Keeping the free Render API warm
 
-Render free web services spin down after **15 minutes** with no inbound traffic. After a sleep, sign-in waits for the whole cold start. On 2026-12-30 that wait was **105.5 seconds** for `GET /health`. Once the API was awake, `POST /api/auth/demo` returned in about **0.3 seconds** and password login in about **0.8–1.0 seconds**.
+Render free web services spin down after **15 minutes** with no inbound traffic. After a sleep, the first request waits for the whole cold start. On 2026-12-30 that wait was **105.5 seconds** for `GET /health` while the live Start Command still ran pnpm, migrate, and seed. Once the API was awake, `POST /api/auth/demo` returned in about **0.3 seconds** and password login in about **0.8–1.0 seconds**.
 
-This repo includes a GitHub Actions workflow, [`.github/workflows/keep-render-awake.yml`](.github/workflows/keep-render-awake.yml), that `GET`s the public `/health` URL every **5 minutes**. The job keeps retrying through `502` responses for up to 3 minutes, because a cold boot can outlast a short curl retry loop.
+This repository does **not** use GitHub Actions to ping the API. After this change lands, set up [cron-job.org](https://cron-job.org) **before or immediately after merging**. Until that monitor is running, the free instance will sleep again after 15 minutes idle.
 
-- The workflow uses the repository variable `RENDER_HEALTH_URL` when it is set, and otherwise falls back to `https://resolveai-api-oej8.onrender.com/health`.
-- `/health` is public and cheap: it runs `SELECT 1` and a pgvector extension check. It does not call Gemini.
-- GitHub scheduled workflows can start late or skip runs. From 2026-12-29 13:46 UTC to 2026-12-30 01:50 UTC the previous 10-minute workflow ran only three times, with gaps of about 7 hours and 5 hours. Two of those runs failed after ~52 seconds of `502`s, which is shorter than the measured 105-second boot.
-- GitHub also **auto-disables** scheduled workflows after 60 days of no repository activity. Re-enable the workflow from the Actions tab if that happens.
-- One always-on free Render web service uses about 720 hours in a 30-day month, which fits inside Render’s **750 free instance hours/month**.
-- Required backup: point a free external monitor (UptimeRobot or cron-job.org) at `https://resolveai-api-oej8.onrender.com/health` every 5 minutes. GitHub cron alone is not reliable enough to keep the free instance awake.
-- Vercel Hobby cron jobs run once per day, so they cannot replace a 5-minute ping.
+`GET /health` is public, returns HTTP 200 and `{"status":"ok"}`, and does not query Neon, Gemini, or any other external service.
+
+### Set up cron-job.org
+
+1. Open [https://cron-job.org](https://cron-job.org) and create a free account, then confirm the email they send.
+2. Sign in and open **Cronjobs**.
+3. Click **Create cronjob**.
+4. Set **Title** to `ResolveAI API health`.
+5. Set **URL** to `https://resolveai-api-oej8.onrender.com/health`.
+6. Set the request method to **GET**. Leave authentication empty. `/health` is public.
+7. Set the schedule to every **10 minutes**. In the schedule editor, keep hours, days, months, and weekdays on “every”, and choose minutes `0, 10, 20, 30, 40, 50` (or the equivalent “every 10 minutes” option).
+8. Open **Notifications** and enable email when **execution of the cronjob fails**. That sends mail to the account address if `/health` does not return success.
+9. Optionally enable **Save responses** so the last executions show the response body.
+10. Click **Create**, then confirm the job is enabled.
+11. Open the job after the first run and check that the last execution is HTTP 200 with `{"status":"ok"}`.
+
+cron-job.org waits at most **30 seconds** for a response. A sleeping instance whose boot still takes longer than 30 seconds can make that ping fail and send a failure email, even if the request started the wake. The next 10-minute run should succeed if the instance stayed up.
+
+### Free-tier limits
+
+- Render allows **750 free instance hours per workspace per month**. One always-on free web service uses about **744 hours in a 31-day month**. Another free service in the same workspace, such as `merobazzar`, can exhaust the remaining hours.
+- Render can still **restart or redeploy** the service. Each restart is another cold boot until Node is listening again.
+- If the monitor fails, is paused, or is auto-disabled after repeated failures, the next visitor pays the cold-start wait. The UI shows **Connecting…** and a **Retry** button; it does not claim the sleep is gone.
+- Keep-alive pings reduce idle sleep. They do not remove boot time after a deploy, crash, or missed ping.
+
+Until the Render dashboard Start Command is changed, a cold boot still pays migrate and seed time. See **Production migrate and seed** above.
 
 ## Commands
 
@@ -202,7 +221,7 @@ Copy `.env.example`. Use placeholder values only; never commit secrets.
 | `LEARNING_ENABLED`       | Include past approved replies in draft prompts   | `true`                                                                    |
 | `WEB_ORIGIN`             | CORS / Socket.IO origin                          | `http://localhost:3000,http://127.0.0.1:3000`                             |
 
-Default Vitest suites mock Prisma and Gemini. Set `RUN_DB_TESTS=1` to enable the live `/health` database test.
+Default Vitest suites mock Prisma and Gemini. `GET /health` is a liveness probe and does not query the database.
 
 ## End-to-end tests
 
@@ -239,7 +258,7 @@ This repository does not publish canned benchmark numbers. Run the script agains
 
 ## API overview
 
-- `GET /health` — database `SELECT 1` plus pgvector extension check
+- `GET /health` — public liveness probe, `{"status":"ok"}`, no database or Gemini call
 - `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/demo` · `GET /api/auth/me`
 - `POST /api/conversations` · `GET /api/conversations` · `GET /api/conversations/:id`
 - `POST /api/conversations/:id/messages` — idempotent on `(sender, clientMessageId)`

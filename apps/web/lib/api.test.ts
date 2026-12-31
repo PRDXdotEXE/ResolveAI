@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, warmApi } from './api';
+import { resetApiConnectionForTests } from './api-connection';
 import { ApiClientError } from './errors';
 
 afterEach(() => {
+  resetApiConnectionForTests('connected');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -80,26 +82,35 @@ describe('typed API client', () => {
   });
 
   it('retries a transient demo login failure once', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
-      .mockResolvedValueOnce(
-        jsonResponse(200, {
-          token: 'jwt-token',
-          user: {
-            id: 'u1',
-            email: 'casey@resolveai.demo',
-            name: 'Casey Customer',
-            role: 'CUSTOMER',
-            createdAt: '2026-12-27T10:00:00.000Z',
-          },
-        }),
-      );
+    const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input);
+      if (url.includes('/health')) {
+        return jsonResponse(200, { status: 'ok' });
+      }
+      const demoCalls = fetchMock.mock.calls.filter((call) =>
+        String(call[0]).includes('/api/auth/demo'),
+      ).length;
+      if (demoCalls === 1) {
+        return new Response('Bad Gateway', { status: 502 });
+      }
+      return jsonResponse(200, {
+        token: 'jwt-token',
+        user: {
+          id: 'u1',
+          email: 'casey@resolveai.demo',
+          name: 'Casey Customer',
+          role: 'CUSTOMER',
+          createdAt: '2026-12-27T10:00:00.000Z',
+        },
+      });
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await api.auth.demoLogin({ role: 'CUSTOMER' });
     expect(result.user.email).toBe('casey@resolveai.demo');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      fetchMock.mock.calls.filter((call) => String(call[0]).includes('/api/auth/demo')),
+    ).toHaveLength(2);
   });
 
   it('warms the API with a fire-and-forget health request', async () => {
@@ -111,23 +122,36 @@ describe('typed API client', () => {
     expect(String(firstCall[0])).toContain('/health');
   });
 
-  it('accepts a 503 health payload as a typed status card', async () => {
+  it('reads the liveness health payload', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        jsonResponse(503, {
-          status: 'error',
-          db: 'down',
-          pgvector: false,
-        }),
-      ),
+      vi.fn(async () => jsonResponse(200, { status: 'ok' })),
     );
 
-    await expect(api.health.get()).resolves.toEqual({
-      status: 'error',
-      db: 'down',
-      pgvector: false,
+    await expect(api.health.get()).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('does not automatically resend a message after a transient failure', async () => {
+    const fetchMock = vi.fn(async () => new Response('Bad Gateway', { status: 502 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      api.conversations.sendMessage('jwt-token', 'c1', {
+        body: 'Need a refund',
+        clientMessageId: 'm1',
+      }),
+    ).rejects.toMatchObject({ status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not automatically resend draft generation after a transient failure', async () => {
+    const fetchMock = vi.fn(async () => new Response('Bad Gateway', { status: 502 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.drafts.generate('jwt-token', 'c1')).rejects.toMatchObject({
+      status: 502,
     });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

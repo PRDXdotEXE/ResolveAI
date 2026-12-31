@@ -93,7 +93,7 @@ function AgentInboxPage() {
   const searchParams = useSearchParams();
   const queue = parseInboxQueue(searchParams.get('queue'));
   const { user, token, loading, loginDemo } = useAuth();
-  const { socket, connection } = useResolveSocket(token);
+  const { socket, connection, retry: retrySocket } = useResolveSocket(token);
   const [filter, setFilter] = useState<InboxFilter>(queue === 'inbox' ? 'OPEN' : 'ALL');
   const [query, setQuery] = useState('');
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -818,6 +818,15 @@ function AgentInboxPage() {
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <ConversationStatusBadge status={selected.status} />
                     <ConnectionPill state={connection} />
+                    {connection === 'timed_out' ? (
+                      <button
+                        type="button"
+                        onClick={retrySocket}
+                        className="h-8 rounded-md border border-[var(--border)] bg-white px-2 text-xs font-semibold"
+                      >
+                        Retry
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </div>

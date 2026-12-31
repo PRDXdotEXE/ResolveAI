@@ -20,7 +20,7 @@ export default function RegisterPage() {
     return (
       <main className="grid min-h-screen place-items-center bg-white px-6 text-center text-sm text-[var(--text-secondary)]">
         {loading
-          ? 'Checking your session… If the API is asleep, this can take up to a minute on the free tier.'
+          ? 'Connecting…'
           : 'Redirecting…'}
       </main>
     );

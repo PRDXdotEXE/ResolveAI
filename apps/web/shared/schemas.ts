@@ -30,26 +30,14 @@ function passwordString(minLength: number) {
     });
 }
 
-/** Health payload returned by GET /health. */
+/** Liveness payload returned by GET /health. Does not report database state. */
 export const HealthOkResponseSchema = z.object({
   status: z.literal('ok'),
-  db: z.literal('up'),
-  pgvector: z.boolean(),
 });
 
-export const HealthErrorResponseSchema = z.object({
-  status: z.literal('error'),
-  db: z.literal('down'),
-  pgvector: z.literal(false),
-});
-
-export const HealthResponseSchema = z.union([
-  HealthOkResponseSchema,
-  HealthErrorResponseSchema,
-]);
+export const HealthResponseSchema = HealthOkResponseSchema;
 
 export type HealthOkResponse = z.infer<typeof HealthOkResponseSchema>;
-export type HealthErrorResponse = z.infer<typeof HealthErrorResponseSchema>;
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export const UserRoleSchema = z.enum(['CUSTOMER', 'AGENT', 'ADMIN']);
