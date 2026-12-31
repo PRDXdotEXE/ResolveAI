@@ -2,22 +2,24 @@ import type {
   CreateEvalCaseRequest,
   CreateEvalRunRequest,
   EvalCase,
+  EvalCaseCategory,
   EvalRunDetail,
   EvalRunSummary,
 } from '@resolveai/shared';
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import type { AuthedUser } from './conversations.js';
 import { AppError } from './errors.js';
-import { average, mapWithConcurrency, percentile } from './evals/concurrency.js';
+import { mapWithConcurrency } from './evals/concurrency.js';
 import { estimateEvalCostUsd } from './evals/cost.js';
+import { classifyEvalError, isRetryableEvalError } from './evals/errors.js';
+import { goldenCaseById } from './evals/goldenCases.js';
 import { judgeEvalCase } from './evals/judge.js';
-import {
-  didCasePass,
-  didRefuse,
-  isCitationCorrect,
-  isRefusalCorrect,
-} from './evals/score.js';
+import { aggregateRunMetrics, type AggregateCase } from './evals/aggregate.js';
+import { isOfflineDemoRuntime } from './evals/replayMetrics.js';
+import { didRefuse, scoreEvalCase, type CitedChunk } from './evals/score.js';
+import { createKbDocument, deleteKbDocument } from './kb.js';
 import { generateGroundedReply } from './rag/generate.js';
+import type { RetrievedChunk } from './rag/retrieve.js';
 import type { AiRuntime } from './rag/types.js';
 import {
   serializeEvalCase,
@@ -25,7 +27,9 @@ import {
   serializeEvalRunSummary,
 } from './serialize.js';
 
-const EVAL_CONCURRENCY = 1;
+const FAKE_EVAL_CONCURRENCY = 3;
+const LIVE_EVAL_CONCURRENCY = 1;
+const LIVE_EVAL_RETRY_ATTEMPTS = 4;
 const DEFAULT_PROMPT_VERSION = 'v3-learning';
 
 export async function listEvalCases(db: PrismaClient): Promise<EvalCase[]> {
@@ -46,6 +50,7 @@ export async function createEvalCase(
       expectedBehavior: input.expectedBehavior,
       expectedDocTitle: input.expectedDocTitle ?? null,
       expectedKeyPoints: input.expectedKeyPoints,
+      category: input.category ?? 'CORE',
     },
   });
   return serializeEvalCase(created);
@@ -102,6 +107,7 @@ export async function executeEvalRun(
     throw new AppError(400, 'VALIDATION_ERROR', 'No eval cases are available to run');
   }
 
+  const liveGemini = !isOfflineDemoRuntime(ai);
   const run = await db.evalRun.create({
     data: {
       kind: 'GOLDEN',
@@ -115,13 +121,20 @@ export async function executeEvalRun(
   });
 
   try {
-    const results = await mapWithConcurrency(cases, EVAL_CONCURRENCY, (evalCase) =>
-      evaluateCase(db, ai, run.id, evalCase, run.promptVersion),
+    const results = await mapWithConcurrency(
+      cases,
+      liveGemini ? LIVE_EVAL_CONCURRENCY : FAKE_EVAL_CONCURRENCY,
+      (evalCase) =>
+        evaluateCase(db, ai, run.id, evalCase, run.promptVersion, liveGemini),
     );
 
+    const metrics = aggregateRunMetrics(results);
     const completed = await db.evalRun.update({
       where: { id: run.id },
-      data: aggregateRunMetrics(results),
+      data: {
+        ...metrics,
+        categoryBreakdown: metrics.categoryBreakdown as Prisma.InputJsonValue,
+      },
     });
 
     return loadEvalRunDetail(db, completed);
@@ -147,20 +160,9 @@ type EvalCaseRow = {
   expectedBehavior: 'ANSWER' | 'REFUSE';
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category: EvalCaseCategory;
   createdAt: Date;
   updatedAt: Date;
-};
-
-type CaseOutcome = {
-  passed: boolean;
-  groundednessScore: number | null;
-  relevanceScore: number | null;
-  citationCorrect: boolean;
-  refusalCorrect: boolean;
-  latencyMs: number;
-  inputTokens: number;
-  outputTokens: number;
-  estimatedCostUsd: number;
 };
 
 async function loadCasesForRun(
@@ -200,34 +202,43 @@ async function evaluateCase(
   runId: string,
   evalCase: EvalCaseRow,
   promptVersion: string,
-): Promise<CaseOutcome> {
+  liveGemini: boolean,
+): Promise<AggregateCase> {
   const started = Date.now();
+  const fixture = goldenCaseById(evalCase.id)?.kbFixture;
+  let fixtureDocumentId: string | null = null;
 
   try {
-    const generated = await generateGroundedReply(db, ai, {
-      subject: evalCase.name,
-      latestCustomerMessage: evalCase.question,
-      promptVersion,
-      messages: [{ role: 'CUSTOMER', body: evalCase.question }],
-    });
+    if (fixture) {
+      const created = await createKbDocument(db, ai, {
+        title: fixture.title,
+        content: fixture.content,
+        sourceType: 'MANUAL',
+      });
+      fixtureDocumentId = created.id;
+    }
+
+    const generated = await withEvalRetry(liveGemini, () =>
+      generateGroundedReply(db, ai, {
+        subject: evalCase.name,
+        latestCustomerMessage: evalCase.question,
+        promptVersion,
+        messages: [{ role: 'CUSTOMER', body: evalCase.question }],
+        learningEnabled: liveGemini ? undefined : false,
+      }),
+    );
 
     const shouldRefuse = didRefuse(generated.grounded);
-    const refusalCorrect = isRefusalCorrect(evalCase.expectedBehavior, shouldRefuse);
-    const citationCorrect = isCitationCorrect({
-      expectedBehavior: evalCase.expectedBehavior,
-      expectedDocTitle: evalCase.expectedDocTitle,
-      citations: generated.grounded.citations,
-    });
+    const citedChunks = citedChunksFrom(generated.grounded.citations, generated.retrieved);
 
     let groundednessScore: number | null = null;
     let relevanceScore: number | null = null;
     let judgeReasoning: string | null = null;
     let judgeInputTokens = 0;
     let judgeOutputTokens = 0;
-    let judgeError: string | null = null;
 
-    try {
-      const judged = await judgeEvalCase(ai, {
+    const judged = await withEvalRetry(liveGemini, () =>
+      judgeEvalCase(ai, {
         question: evalCase.question,
         expectedBehavior: evalCase.expectedBehavior,
         expectedDocTitle: evalCase.expectedDocTitle,
@@ -236,15 +247,27 @@ async function evaluateCase(
         shouldRefuse,
         citations: generated.grounded.citations,
         retrieved: generated.retrieved,
-      });
-      groundednessScore = judged.groundednessScore;
-      relevanceScore = judged.relevanceScore;
-      judgeReasoning = judged.judgeReasoning;
-      judgeInputTokens = judged.promptTokens;
-      judgeOutputTokens = judged.completionTokens;
-    } catch (error) {
-      judgeError = errorMessage(error, 'The evaluation judge failed');
-    }
+      }),
+    );
+    groundednessScore = judged.groundednessScore;
+    relevanceScore = judged.relevanceScore;
+    judgeReasoning = judged.judgeReasoning;
+    judgeInputTokens = judged.promptTokens;
+    judgeOutputTokens = judged.completionTokens;
+
+    const scored = scoreEvalCase({
+      expectedBehavior: evalCase.expectedBehavior,
+      expectedDocTitle: evalCase.expectedDocTitle,
+      expectedKeyPoints: evalCase.expectedKeyPoints,
+      category: evalCase.category,
+      draftReply: generated.grounded.draftReply,
+      shouldRefuse,
+      citations: generated.grounded.citations,
+      retrieved: generated.retrieved,
+      citedChunks,
+      groundednessScore,
+      relevanceScore,
+    });
 
     const latencyMs = Math.max(generated.latencyMs, Date.now() - started);
     const inputTokens = generated.promptTokens + judgeInputTokens;
@@ -254,15 +277,6 @@ async function evaluateCase(
       chatOutputTokens: outputTokens,
       embeddingTokens: generated.embeddingTokens,
     });
-    const error = judgeError;
-    const passed = didCasePass({
-      expectedBehavior: evalCase.expectedBehavior,
-      refusalCorrect,
-      citationCorrect,
-      groundednessScore,
-      relevanceScore,
-      error,
-    });
 
     await db.evalCaseResult.create({
       data: {
@@ -273,30 +287,41 @@ async function evaluateCase(
         expectedBehavior: evalCase.expectedBehavior,
         expectedDocTitle: evalCase.expectedDocTitle,
         expectedKeyPoints: evalCase.expectedKeyPoints,
+        category: evalCase.category,
         draftReply: generated.grounded.draftReply,
         shouldRefuse,
         confidence: generated.grounded.confidence,
         citations: generated.grounded.citations as Prisma.InputJsonValue,
         groundednessScore,
         relevanceScore,
-        citationCorrect,
-        refusalCorrect,
-        judgeReasoning,
-        passed,
+        citationCorrect: scored.metrics.citationCorrect,
+        refusalCorrect: scored.metrics.refusalCorrect,
+        retrievalRecall: scored.metrics.retrievalRecall,
+        keyPointCoverage: scored.metrics.keyPointCoverage,
+        judgeReasoning:
+          scored.outcome === 'FAILED'
+            ? [judgeReasoning, ...scored.reasons].filter(Boolean).join(' ')
+            : judgeReasoning,
+        outcome: scored.outcome,
+        passed: scored.passed,
         latencyMs,
         inputTokens,
         outputTokens,
         estimatedCostUsd,
-        error,
+        error: null,
+        errorKind: null,
       },
     });
 
     return {
-      passed,
+      outcome: scored.outcome,
+      category: evalCase.category,
+      retrievalRecall: scored.metrics.retrievalRecall,
+      citationCorrect: scored.metrics.citationCorrect,
+      keyPointCoverage: scored.metrics.keyPointCoverage,
+      refusalCorrect: scored.metrics.refusalCorrect,
       groundednessScore,
       relevanceScore,
-      citationCorrect,
-      refusalCorrect,
       latencyMs,
       inputTokens,
       outputTokens,
@@ -304,7 +329,7 @@ async function evaluateCase(
     };
   } catch (error) {
     const latencyMs = Math.max(1, Date.now() - started);
-    const message = errorMessage(error, 'The eval case failed');
+    const classified = classifyEvalError(error);
     await db.evalCaseResult.create({
       data: {
         runId,
@@ -314,6 +339,7 @@ async function evaluateCase(
         expectedBehavior: evalCase.expectedBehavior,
         expectedDocTitle: evalCase.expectedDocTitle,
         expectedKeyPoints: evalCase.expectedKeyPoints,
+        category: evalCase.category,
         draftReply: '',
         shouldRefuse: false,
         confidence: 0,
@@ -322,83 +348,90 @@ async function evaluateCase(
         relevanceScore: null,
         citationCorrect: false,
         refusalCorrect: false,
+        retrievalRecall: null,
+        keyPointCoverage: null,
         judgeReasoning: null,
+        outcome: 'ERRORED',
         passed: false,
         latencyMs,
         inputTokens: 0,
         outputTokens: 0,
         estimatedCostUsd: 0,
-        error: message,
+        error: classified.message,
+        errorKind: classified.kind,
       },
     });
 
     return {
-      passed: false,
+      outcome: 'ERRORED',
+      category: evalCase.category,
+      retrievalRecall: null,
+      citationCorrect: false,
+      keyPointCoverage: null,
+      refusalCorrect: false,
       groundednessScore: null,
       relevanceScore: null,
-      citationCorrect: false,
-      refusalCorrect: false,
       latencyMs,
       inputTokens: 0,
       outputTokens: 0,
       estimatedCostUsd: 0,
     };
+  } finally {
+    if (fixtureDocumentId) {
+      await deleteKbDocument(db, fixtureDocumentId).catch(() => undefined);
+    }
   }
 }
 
-function aggregateRunMetrics(results: CaseOutcome[]) {
-  const groundedness = results
-    .map((result) => result.groundednessScore)
-    .filter((score): score is number => score !== null);
-  const relevance = results
-    .map((result) => result.relevanceScore)
-    .filter((score): score is number => score !== null);
-  const latencies = results.map((result) => result.latencyMs);
+function citedChunksFrom(
+  citations: Array<{ chunkId: string; documentTitle: string; excerpt: string }>,
+  retrieved: RetrievedChunk[],
+): CitedChunk[] {
+  const byId = new Map(retrieved.map((chunk) => [chunk.id, chunk]));
+  return citations.flatMap((citation) => {
+    const chunk = byId.get(citation.chunkId);
+    if (!chunk) {
+      return [];
+    }
+    return [
+      {
+        chunkId: chunk.id,
+        documentTitle: chunk.documentTitle,
+        excerpt: citation.excerpt,
+        content: chunk.content,
+      },
+    ];
+  });
+}
 
-  return {
-    status: 'COMPLETED' as const,
-    totalCases: results.length,
-    passedCases: results.filter((result) => result.passed).length,
-    avgGroundedness: average(groundedness),
-    avgRelevance: average(relevance),
-    citationAccuracy: average(
-      results.map((result) => (result.citationCorrect ? 1 : 0)),
-    ),
-    refusalAccuracy: average(results.map((result) => (result.refusalCorrect ? 1 : 0))),
-    avgLatencyMs: average(latencies),
-    p95LatencyMs: percentile(latencies, 95),
-    totalInputTokens: results.reduce((sum, result) => sum + result.inputTokens, 0),
-    totalOutputTokens: results.reduce((sum, result) => sum + result.outputTokens, 0),
-    estimatedCostUsd: Number(
-      results.reduce((sum, result) => sum + result.estimatedCostUsd, 0).toFixed(8),
-    ),
-    completedAt: new Date(),
-  };
+async function withEvalRetry<T>(liveGemini: boolean, work: () => Promise<T>): Promise<T> {
+  const attempts = liveGemini ? LIVE_EVAL_RETRY_ATTEMPTS : 1;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await work();
+    } catch (error) {
+      lastError = error;
+      if (!liveGemini || !isRetryableEvalError(error) || attempt === attempts - 1) {
+        throw error;
+      }
+      await delay(1_000 * 2 ** attempt);
+    }
+  }
+
+  throw lastError;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 async function loadEvalRunDetail(
   db: PrismaClient,
-  run: {
-    id: string;
-    promptVersion: string;
-    chatModel: string;
-    embeddingModel: string;
-    status: 'RUNNING' | 'COMPLETED' | 'FAILED';
-    totalCases: number;
-    passedCases: number;
-    avgGroundedness: number | null;
-    avgRelevance: number | null;
-    citationAccuracy: number | null;
-    refusalAccuracy: number | null;
-    avgLatencyMs: number | null;
-    p95LatencyMs: number | null;
-    totalInputTokens: number;
-    totalOutputTokens: number;
-    estimatedCostUsd: number;
-    createdById: string;
-    createdAt: Date;
-    completedAt: Date | null;
-  },
+  run: Parameters<typeof serializeEvalRunDetail>[0],
 ): Promise<EvalRunDetail> {
   const results = await db.evalCaseResult.findMany({
     where: { runId: run.id },
@@ -406,14 +439,4 @@ async function loadEvalRunDetail(
   });
 
   return serializeEvalRunDetail(run, results);
-}
-
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof AppError) {
-    return error.message;
-  }
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-  return fallback;
 }

@@ -511,6 +511,7 @@ async function seedEvalCases(): Promise<void> {
         expectedBehavior: golden.expectedBehavior,
         expectedDocTitle: golden.expectedDocTitle,
         expectedKeyPoints: golden.expectedKeyPoints,
+        category: golden.category,
       },
       create: {
         id: golden.id,
@@ -519,6 +520,7 @@ async function seedEvalCases(): Promise<void> {
         expectedBehavior: golden.expectedBehavior,
         expectedDocTitle: golden.expectedDocTitle,
         expectedKeyPoints: golden.expectedKeyPoints,
+        category: golden.category,
       },
     });
   }

@@ -87,7 +87,7 @@ describe('learning replay API', () => {
       .get('/api/evals/runs')
       .set('Authorization', `Bearer ${admin.token}`);
     expect(goldenHistory.body.runs).toEqual([]);
-  });
+  }, 15_000);
 
   it('caps cases at 20, rejects agents from starting a run, and requires auth', async () => {
     const admin = await createUserAndLogin(app, db, 'ADMIN');

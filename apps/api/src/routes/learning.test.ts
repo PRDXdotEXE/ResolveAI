@@ -65,8 +65,8 @@ describe('learning from agent edits', () => {
 
     const example = await waitForExample(app, agent.token, draft.id);
     expect(example.outcome).toBe('EDITED');
-    expect(example.category).toBe('MISSING_INFO');
-    expect(example.lesson).toMatch(/policy detail/i);
+    expect(example.category).toBe('TOO_LONG');
+    expect(example.lesson).toMatch(/shorter/i);
     expect(example.sentReply).toContain('14 days');
     expect(example.changeRatio).toBeGreaterThan(0);
   });
@@ -334,7 +334,7 @@ describe('learning from agent edits', () => {
     expect(insights.rates.edit).toBeCloseTo(1 / 3);
     expect(insights.rates.reject).toBeCloseTo(1 / 3);
     expect(insights.avgEditChangeRatio).toBeCloseTo(edited.changeRatio);
-    expect(insights.categories.some((row) => row.category === 'MISSING_INFO')).toBe(
+    expect(insights.categories.some((row) => row.category === edited.category)).toBe(
       true,
     );
     expect(insights.rejectReasons[0]).toEqual({ reason: 'Wrong tone', count: 1 });

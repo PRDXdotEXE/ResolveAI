@@ -12,6 +12,7 @@ const evalCase = {
   expectedBehavior: 'ANSWER' as const,
   expectedDocTitle: 'Refund Policy',
   expectedKeyPoints: ['14 days'],
+  category: 'CORE' as const,
   createdAt: '2026-12-28T10:00:00.000Z',
   updatedAt: '2026-12-28T10:00:00.000Z',
 };
@@ -23,11 +24,30 @@ const runSummary = {
   embeddingModel: 'gemini-embedding-001',
   status: 'COMPLETED' as const,
   totalCases: 1,
+  scoredCases: 1,
   passedCases: 1,
+  failedCases: 0,
+  erroredCases: 0,
   avgGroundedness: 0.92,
   avgRelevance: 0.9,
+  retrievalRecall: 1,
   citationAccuracy: 1,
+  keyPointCoverage: 1,
   refusalAccuracy: 1,
+  categoryBreakdown: [
+    {
+      category: 'CORE' as const,
+      totalCases: 1,
+      scoredCases: 1,
+      passedCases: 1,
+      failedCases: 0,
+      erroredCases: 0,
+      retrievalRecall: 1,
+      citationAccuracy: 1,
+      keyPointCoverage: 1,
+      refusalAccuracy: 1,
+    },
+  ],
   avgLatencyMs: 350,
   p95LatencyMs: 350,
   totalInputTokens: 100,
@@ -50,6 +70,7 @@ const runDetail = {
       expectedBehavior: 'ANSWER' as const,
       expectedDocTitle: 'Refund Policy',
       expectedKeyPoints: ['14 days'],
+      category: 'CORE' as const,
       draftReply: 'Refunds are available within 14 days with a receipt.',
       shouldRefuse: false,
       confidence: 0.86,
@@ -64,13 +85,17 @@ const runDetail = {
       relevanceScore: 0.9,
       citationCorrect: true,
       refusalCorrect: true,
+      retrievalRecall: 1,
+      keyPointCoverage: 1,
       judgeReasoning: 'The reply stayed grounded in the refund policy.',
+      outcome: 'PASSED' as const,
       passed: true,
       latencyMs: 350,
       inputTokens: 100,
       outputTokens: 40,
       estimatedCostUsd: 0.0012,
       error: null,
+      errorKind: null,
     },
   ],
 };
@@ -111,6 +136,9 @@ describe('EvalDashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Evals' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run Evaluations' })).toBeTruthy();
     expect(await screen.findByText('Pass Rate')).toBeTruthy();
+    expect(screen.getByText('Retrieval Recall')).toBeTruthy();
+    expect(screen.getByText('Key-point Coverage')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Per-category breakdown' })).toBeTruthy();
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Refund window').length).toBeGreaterThan(0);
     expect(screen.getByText('Run history')).toBeTruthy();

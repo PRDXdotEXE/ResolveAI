@@ -2,12 +2,13 @@ import type { EvalCaseResult, EvalRunSummary } from '@resolveai/shared';
 export { isAgentRole } from './thread-state';
 
 export function passRate(
-  run: Pick<EvalRunSummary, 'passedCases' | 'totalCases'>,
+  run: Pick<EvalRunSummary, 'passedCases' | 'scoredCases' | 'totalCases'>,
 ): number | null {
-  if (run.totalCases <= 0) {
+  const scored = run.scoredCases ?? run.totalCases;
+  if (scored <= 0) {
     return null;
   }
-  return run.passedCases / run.totalCases;
+  return run.passedCases / scored;
 }
 
 export function formatPercent(value: number | null | undefined): string {
@@ -54,10 +55,16 @@ export function kpiCards(run: EvalRunSummary | null): Array<{
 }> {
   return [
     { label: 'Pass Rate', value: formatPercent(run ? passRate(run) : null) },
+    { label: 'Retrieval Recall', value: formatPercent(run?.retrievalRecall) },
+    { label: 'Citation Accuracy', value: formatPercent(run?.citationAccuracy) },
+    { label: 'Key-point Coverage', value: formatPercent(run?.keyPointCoverage) },
+    { label: 'Refusal Correctness', value: formatPercent(run?.refusalAccuracy) },
+    {
+      label: 'Errored',
+      value: run ? String(run.erroredCases ?? 0) : '—',
+    },
     { label: 'Groundedness', value: formatScore(run?.avgGroundedness) },
     { label: 'Relevance', value: formatScore(run?.avgRelevance) },
-    { label: 'Citation Accuracy', value: formatPercent(run?.citationAccuracy) },
-    { label: 'Refusal Accuracy', value: formatPercent(run?.refusalAccuracy) },
     { label: 'Avg Latency', value: formatLatency(run?.avgLatencyMs) },
     { label: 'P95 Latency', value: formatLatency(run?.p95LatencyMs) },
     { label: 'Estimated Cost', value: formatUsd(run?.estimatedCostUsd) },
@@ -65,5 +72,15 @@ export function kpiCards(run: EvalRunSummary | null): Array<{
 }
 
 export function resultHeadline(result: EvalCaseResult): string {
-  return `${result.caseName} · ${result.passed ? 'Passed' : 'Failed'}`;
+  return `${result.caseName} · ${outcomeLabel(result)}`;
+}
+
+export function outcomeLabel(result: Pick<EvalCaseResult, 'outcome' | 'passed'>): string {
+  if (result.outcome === 'ERRORED') {
+    return 'Errored';
+  }
+  if (result.outcome === 'PASSED' || result.passed) {
+    return 'Passed';
+  }
+  return 'Failed';
 }

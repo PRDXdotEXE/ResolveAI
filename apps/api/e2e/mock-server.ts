@@ -96,6 +96,7 @@ type EvalCase = {
   expectedBehavior: 'ANSWER' | 'REFUSE';
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category: 'CORE' | 'PARTIAL' | 'AMBIGUOUS' | 'INJECTION' | 'REFUSAL' | 'BILINGUAL';
   createdAt: string;
   updatedAt: string;
 };
@@ -109,6 +110,7 @@ type EvalResult = {
   expectedBehavior: 'ANSWER' | 'REFUSE';
   expectedDocTitle: string | null;
   expectedKeyPoints: string[];
+  category: EvalCase['category'];
   draftReply: string;
   shouldRefuse: boolean;
   confidence: number;
@@ -117,13 +119,17 @@ type EvalResult = {
   relevanceScore: number | null;
   citationCorrect: boolean;
   refusalCorrect: boolean;
+  retrievalRecall: number | null;
+  keyPointCoverage: number | null;
   judgeReasoning: string | null;
+  outcome: 'PASSED' | 'FAILED' | 'ERRORED';
   passed: boolean;
   latencyMs: number;
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
   error: string | null;
+  errorKind: 'RATE_LIMIT' | 'TIMEOUT' | 'PROVIDER' | 'INFRA' | null;
 };
 
 type EvalRun = {
@@ -133,11 +139,28 @@ type EvalRun = {
   embeddingModel: string;
   status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   totalCases: number;
+  scoredCases: number;
   passedCases: number;
+  failedCases: number;
+  erroredCases: number;
   avgGroundedness: number | null;
   avgRelevance: number | null;
+  retrievalRecall: number | null;
   citationAccuracy: number | null;
+  keyPointCoverage: number | null;
   refusalAccuracy: number | null;
+  categoryBreakdown: Array<{
+    category: EvalCase['category'];
+    totalCases: number;
+    scoredCases: number;
+    passedCases: number;
+    failedCases: number;
+    erroredCases: number;
+    retrievalRecall: number | null;
+    citationAccuracy: number | null;
+    keyPointCoverage: number | null;
+    refusalAccuracy: number | null;
+  }>;
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   totalInputTokens: number;
@@ -517,6 +540,7 @@ function evalCase(
     expectedBehavior,
     expectedDocTitle,
     expectedKeyPoints,
+    category: 'CORE',
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -683,11 +707,17 @@ function summarizeRun(run: EvalRun): Omit<EvalRun, 'results'> {
     embeddingModel: run.embeddingModel,
     status: run.status,
     totalCases: run.totalCases,
+    scoredCases: run.scoredCases,
     passedCases: run.passedCases,
+    failedCases: run.failedCases,
+    erroredCases: run.erroredCases,
     avgGroundedness: run.avgGroundedness,
     avgRelevance: run.avgRelevance,
+    retrievalRecall: run.retrievalRecall,
     citationAccuracy: run.citationAccuracy,
+    keyPointCoverage: run.keyPointCoverage,
     refusalAccuracy: run.refusalAccuracy,
+    categoryBreakdown: run.categoryBreakdown,
     avgLatencyMs: run.avgLatencyMs,
     p95LatencyMs: run.p95LatencyMs,
     totalInputTokens: run.totalInputTokens,
@@ -1168,6 +1198,14 @@ app.post('/api/evals/cases', (req, res) => {
     expectedKeyPoints: Array.isArray(req.body?.expectedKeyPoints)
       ? req.body.expectedKeyPoints.map(String)
       : [],
+    category:
+      req.body?.category === 'PARTIAL' ||
+      req.body?.category === 'AMBIGUOUS' ||
+      req.body?.category === 'INJECTION' ||
+      req.body?.category === 'REFUSAL' ||
+      req.body?.category === 'BILINGUAL'
+        ? req.body.category
+        : 'CORE',
     createdAt: stamp,
     updatedAt: stamp,
   };
@@ -1310,6 +1348,7 @@ app.post('/api/evals/runs', (req, res) => {
       expectedBehavior: evalCase.expectedBehavior,
       expectedDocTitle: evalCase.expectedDocTitle,
       expectedKeyPoints: evalCase.expectedKeyPoints,
+      category: evalCase.category,
       draftReply: refuse
         ? 'I can only help with ResolveAI orders, shipping, refunds, and billing.'
         : `Grounded answer for ${evalCase.name}.`,
@@ -1328,13 +1367,17 @@ app.post('/api/evals/runs', (req, res) => {
       relevanceScore: 0.9,
       citationCorrect: true,
       refusalCorrect: true,
+      retrievalRecall: refuse ? null : 1,
+      keyPointCoverage: 1,
       judgeReasoning: 'Mock judge scored this case as grounded and relevant.',
+      outcome: 'PASSED',
       passed: true,
       latencyMs: 35,
       inputTokens: 80,
       outputTokens: 40,
       estimatedCostUsd: 0.0001,
       error: null,
+      errorKind: null,
     };
   });
   const run: EvalRun = {
@@ -1344,11 +1387,30 @@ app.post('/api/evals/runs', (req, res) => {
     embeddingModel: 'e2e-mock-embed',
     status: 'COMPLETED',
     totalCases: results.length,
+    scoredCases: results.length,
     passedCases: results.filter((result) => result.passed).length,
+    failedCases: 0,
+    erroredCases: 0,
     avgGroundedness: 0.92,
     avgRelevance: 0.9,
+    retrievalRecall: 1,
     citationAccuracy: 1,
+    keyPointCoverage: 1,
     refusalAccuracy: 1,
+    categoryBreakdown: [
+      {
+        category: 'CORE',
+        totalCases: results.length,
+        scoredCases: results.length,
+        passedCases: results.length,
+        failedCases: 0,
+        erroredCases: 0,
+        retrievalRecall: 1,
+        citationAccuracy: 1,
+        keyPointCoverage: 1,
+        refusalAccuracy: 1,
+      },
+    ],
     avgLatencyMs: 35,
     p95LatencyMs: 35,
     totalInputTokens: results.length * 80,

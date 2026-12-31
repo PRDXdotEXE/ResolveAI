@@ -173,6 +173,28 @@ enum EvalExpectedBehavior {
   REFUSE
 }
 
+enum EvalCaseCategory {
+  CORE
+  PARTIAL
+  AMBIGUOUS
+  INJECTION
+  REFUSAL
+  BILINGUAL
+}
+
+enum EvalCaseOutcome {
+  PASSED
+  FAILED
+  ERRORED
+}
+
+enum EvalErrorKind {
+  RATE_LIMIT
+  TIMEOUT
+  PROVIDER
+  INFRA
+}
+
 enum EvalRunStatus {
   RUNNING
   COMPLETED
@@ -191,6 +213,7 @@ model EvalCase {
   expectedBehavior  EvalExpectedBehavior
   expectedDocTitle  String?
   expectedKeyPoints String[]
+  category          EvalCaseCategory     @default(CORE)
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 }
@@ -203,11 +226,17 @@ model EvalRun {
   embeddingModel           String
   status                   EvalRunStatus     @default(RUNNING)
   totalCases               Int               @default(0)
+  scoredCases              Int               @default(0)
   passedCases              Int               @default(0)
+  failedCases              Int               @default(0)
+  erroredCases             Int               @default(0)
   avgGroundedness          Float?
   avgRelevance             Float?
+  retrievalRecall          Float?
   citationAccuracy         Float?
+  keyPointCoverage         Float?
   refusalAccuracy          Float?
+  categoryBreakdown        Json?
   avgLatencyMs             Float?
   p95LatencyMs             Float?
   totalInputTokens         Int               @default(0)
@@ -250,6 +279,7 @@ model EvalCaseResult {
   expectedBehavior  EvalExpectedBehavior
   expectedDocTitle  String?
   expectedKeyPoints String[]
+  category          EvalCaseCategory @default(CORE)
   draftReply        String
   shouldRefuse      Boolean
   confidence        Float
@@ -258,13 +288,17 @@ model EvalCaseResult {
   relevanceScore    Float?
   citationCorrect   Boolean
   refusalCorrect    Boolean
+  retrievalRecall   Float?
+  keyPointCoverage  Float?
   judgeReasoning    String?
+  outcome           EvalCaseOutcome @default(FAILED)
   passed            Boolean
   latencyMs         Int
   inputTokens       Int
   outputTokens      Int
   estimatedCostUsd  Float
   error             String?
+  errorKind         EvalErrorKind?
   createdAt         DateTime  @default(now())
 
   @@index([runId])

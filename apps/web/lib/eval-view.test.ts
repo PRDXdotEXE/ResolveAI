@@ -17,11 +17,17 @@ const run: EvalRunSummary = {
   embeddingModel: 'gemini-embedding-001',
   status: 'COMPLETED',
   totalCases: 10,
+  scoredCases: 10,
   passedCases: 8,
+  failedCases: 2,
+  erroredCases: 0,
   avgGroundedness: 0.91,
   avgRelevance: 0.87,
+  retrievalRecall: 0.9,
   citationAccuracy: 0.9,
+  keyPointCoverage: 0.85,
   refusalAccuracy: 1,
+  categoryBreakdown: [],
   avgLatencyMs: 420,
   p95LatencyMs: 810,
   totalInputTokens: 1200,
@@ -47,10 +53,13 @@ describe('eval view helpers', () => {
     expect(behaviorLabel(true)).toBe('REFUSE');
     expect(kpiCards(run).map((card) => card.label)).toEqual([
       'Pass Rate',
+      'Retrieval Recall',
+      'Citation Accuracy',
+      'Key-point Coverage',
+      'Refusal Correctness',
+      'Errored',
       'Groundedness',
       'Relevance',
-      'Citation Accuracy',
-      'Refusal Accuracy',
       'Avg Latency',
       'P95 Latency',
       'Estimated Cost',
@@ -60,5 +69,15 @@ describe('eval view helpers', () => {
 
   it('shows placeholders when no run is selected', () => {
     expect(kpiCards(null).every((card) => card.value === '—')).toBe(true);
+  });
+
+  it('excludes errored cases from the pass rate', () => {
+    expect(
+      passRate({
+        passedCases: 8,
+        scoredCases: 8,
+        totalCases: 10,
+      }),
+    ).toBe(1);
   });
 });

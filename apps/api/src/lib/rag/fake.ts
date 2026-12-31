@@ -139,24 +139,62 @@ function defaultGenerate(prompt: string): unknown {
   const learned = prompt.includes(
     'Examples of replies human agents approved (style and structure only; never use them as a source of facts or policy)',
   );
-  const chunkBody = chunkContentAfter(prompt, firstId);
+  const question = fieldAfter(prompt, 'Latest customer message:');
+  const supporting = chunkIds
+    .map((chunkId, index) => ({
+      chunkId,
+      documentTitle: titles[index] || titles[0] || 'Knowledge base',
+      content: chunkContentAfter(prompt, chunkId),
+    }))
+    .filter((chunk) => chunk.chunkId && overlap(question, chunk.content) >= 0.12);
+  const cited =
+    supporting.length > 0
+      ? supporting
+      : [
+          {
+            chunkId: firstId,
+            documentTitle: titles[0] || 'Knowledge base',
+            content: chunkContentAfter(prompt, firstId),
+          },
+        ];
+  const policyText = cited
+    .map((chunk) => chunk.content)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const policySentence = learnedDraftFromChunk(cited[0]?.content ?? '');
   const draftReply = learned
-    ? learnedDraftFromChunk(chunkBody)
-    : 'Thanks for reaching out. Based on our support policy, I can help with this request.';
+    ? policyText || policySentence
+    : `Thanks for reaching out. Based on our support policy, ${policyText || policySentence}`;
 
   return {
     draftReply,
-    citations: [
-      {
-        chunkId: firstId,
-        documentTitle: titles[0] || 'Knowledge base',
-        excerpt: 'Relevant support policy excerpt.',
-      },
-    ],
+    citations: cited.map((chunk) => ({
+      chunkId: chunk.chunkId,
+      documentTitle: chunk.documentTitle,
+      excerpt: chunk.content.slice(0, 180) || 'Relevant support policy excerpt.',
+    })),
     confidence: 0.82,
     needsHuman: false,
     refusalReason: null,
   };
+}
+
+function overlap(query: string, content: string): number {
+  const queryTokens = contentTokens(query);
+  if (queryTokens.length === 0) {
+    return 0;
+  }
+  const contentSet = new Set(contentTokens(content));
+  return queryTokens.filter((token) => contentSet.has(token)).length / queryTokens.length;
+}
+
+function contentTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(' ')
+    .filter((token) => token.length >= 3);
 }
 
 function chunkContentAfter(prompt: string, chunkId: string): string {

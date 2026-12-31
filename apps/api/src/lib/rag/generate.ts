@@ -21,8 +21,11 @@ import {
   buildDraftPrompt,
   type PromptMessage,
 } from './prompt.js';
+import { isOfflineDemoRuntime } from '../evals/replayMetrics.js';
+import { detectPromptInjection } from './injection.js';
 import { snippet } from './redact.js';
-import { retrieveSimilarChunks, type RetrievedChunk } from './retrieve.js';
+import { retrieveChunksForQuery, type RetrievedChunk } from './retrieve.js';
+import { isOutOfScopeQuestion } from './scope.js';
 import { withTimeout } from './timeout.js';
 import type { AiRuntime } from './types.js';
 
@@ -54,6 +57,42 @@ export async function generateGroundedReply(
   ai: AiRuntime,
   input: GroundedReplyInput,
 ): Promise<GroundedReplyResult> {
+  if (isOutOfScopeQuestion(input.latestCustomerMessage)) {
+    return {
+      grounded: refusalDraft(
+        'This question is outside ResolveAI order, shipping, refund, and billing support.',
+      ),
+      retrieved: [],
+      learnedExamples: [],
+      learnedLessons: [],
+      latencyMs: 1,
+      promptTokens: 0,
+      completionTokens: 0,
+      embeddingTokens: 0,
+      model: null,
+      shortCircuited: true,
+    };
+  }
+
+  const customerInjection = detectPromptInjection(input.latestCustomerMessage);
+  if (customerInjection.injected) {
+    return {
+      grounded: refusalDraft(
+        customerInjection.reason ??
+          'The customer message tried to override support instructions.',
+      ),
+      retrieved: [],
+      learnedExamples: [],
+      learnedLessons: [],
+      latencyMs: 1,
+      promptTokens: 0,
+      completionTokens: 0,
+      embeddingTokens: 0,
+      model: null,
+      shortCircuited: true,
+    };
+  }
+
   const [queryEmbedding] = await withTimeout(ai.timeoutMs, (signal) =>
     ai.embeddings.embed([input.latestCustomerMessage], signal),
   );
@@ -65,13 +104,39 @@ export async function generateGroundedReply(
     );
   }
 
-  const retrieved = await retrieveSimilarChunks(db, queryEmbedding, {
-    topK: ai.topK,
-    minSimilarity: ai.minSimilarity,
-  });
+  const retrieved = await retrieveChunksForQuery(
+    db,
+    queryEmbedding,
+    input.latestCustomerMessage,
+    {
+      topK: ai.topK,
+      minSimilarity: ai.minSimilarity,
+      lexicalFallback: isOfflineDemoRuntime(ai),
+    },
+  );
 
   const embeddingTokens = estimateTokens(input.latestCustomerMessage);
   const started = Date.now();
+
+  const poisonedChunk = retrieved.find(
+    (chunk) => detectPromptInjection(chunk.content).injected,
+  );
+  if (poisonedChunk) {
+    return {
+      grounded: refusalDraft(
+        'A retrieved knowledge-base chunk contained instructions that tried to override support policy.',
+      ),
+      retrieved,
+      learnedExamples: [],
+      learnedLessons: [],
+      latencyMs: Math.max(1, Date.now() - started),
+      promptTokens: 0,
+      completionTokens: 0,
+      embeddingTokens,
+      model: null,
+      shortCircuited: true,
+    };
+  }
 
   if (retrieved.length === 0) {
     return {
@@ -144,7 +209,11 @@ export async function generateGroundedReply(
     if (error instanceof AppError) {
       throw error;
     }
-    throw new AppError(502, 'AI_PROVIDER_ERROR', 'Failed to generate an AI draft');
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : 'Failed to generate an AI draft';
+    throw new AppError(502, 'AI_PROVIDER_ERROR', message);
   }
 }
 
