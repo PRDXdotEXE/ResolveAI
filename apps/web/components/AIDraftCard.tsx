@@ -70,7 +70,7 @@ export function AIDraftCard({
           type="button"
           onClick={onGenerate}
           disabled={generating}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[var(--primary)] px-3 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
+          className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[var(--primary-fill)] px-3 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
         >
           <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           {generating
@@ -82,7 +82,7 @@ export function AIDraftCard({
         {draft ? <DraftStatusBadge status={draft.status} /> : null}
       </div>
 
-      {error ? (
+      {error && !unavailable ? (
         <p
           role="alert"
           className="mb-2 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]"
@@ -92,7 +92,10 @@ export function AIDraftCard({
       ) : null}
 
       {unavailable ? (
-        <p className="text-sm text-[var(--text-secondary)]">
+        <p
+          role="status"
+          className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm leading-6 text-[var(--text)]"
+        >
           AI draft unavailable. Reply manually or retry. Nothing is sent to the
           customer until you write and send a reply.
         </p>
@@ -209,7 +212,7 @@ export function AIDraftCard({
               type="button"
               onClick={onApprove}
               disabled={!reviewable || busy}
-              className="h-10 rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {acting ? 'Sending…' : 'Approve'}
             </button>

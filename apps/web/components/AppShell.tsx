@@ -103,7 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white"
+                className="inline-flex h-9 items-center rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white"
               >
                 Sign in
               </Link>

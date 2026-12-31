@@ -88,10 +88,7 @@ export function LearningReplaySection({
     <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <p className="text-sm font-medium tracking-[0.18em] text-[var(--accent)] uppercase">
-            Learning proof
-          </p>
-          <h2 className="mt-1 text-2xl font-semibold">Learning replay</h2>
+          <h2 className="text-2xl font-semibold">Learning replay</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
             Replay held-out approved and edited replies twice: once with learning off
             and the previous prompt, and once with leave-one-out learning. The primary

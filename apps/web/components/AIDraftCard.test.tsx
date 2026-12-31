@@ -179,12 +179,13 @@ describe('AIDraftCard', () => {
       />,
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getByRole('status')).toHaveTextContent(
       'AI draft unavailable. Reply manually or retry.',
     );
     expect(
       screen.getByText(/Reply manually or retry. Nothing is sent to the customer/),
     ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry AI Draft' })).toBeEnabled();
   });
 });

@@ -93,7 +93,7 @@ export function AuthPanel({
             type="button"
             onClick={() => void signInDemo('customer')}
             disabled={pending !== null}
-            className="h-11 w-full rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending === 'customer' ? 'Signing in…' : 'Sign in as Demo Customer'}
           </button>

@@ -73,12 +73,12 @@ export function Composer({
           rows={2}
           disabled={disabled}
           placeholder={placeholder}
-          className="min-h-11 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-2.5 text-sm leading-5 text-[var(--text)] outline-none focus:border-[var(--primary)] focus:bg-white disabled:opacity-60"
+          className="min-h-11 min-w-0 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-2.5 text-base leading-5 text-[var(--text)] outline-none focus:border-[var(--primary)] focus:bg-white disabled:opacity-60 sm:text-sm"
         />
         <button
           type="submit"
           disabled={disabled || !value.trim()}
-          className="inline-flex h-11 items-center gap-1.5 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] active:bg-[var(--primary-active)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] active:bg-[var(--primary-active)] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
         >
           <Send className="h-4 w-4" strokeWidth={2} aria-hidden />
           {sendLabel}
