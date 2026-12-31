@@ -156,10 +156,7 @@ export function EvalDashboard({ token }: { token: string }) {
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-sm font-medium tracking-[0.18em] text-[var(--accent)] uppercase">
-              Evaluation
-            </p>
-            <h1 className="mt-1 text-3xl font-semibold">Evals</h1>
+            <h1 className="text-3xl font-semibold">Evals</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
               Run the golden support questions through retrieval and drafting, then
               compare retrieval, citations, key-point coverage, and refusals. Rate-limit
@@ -186,7 +183,7 @@ export function EvalDashboard({ token }: { token: string }) {
             <button
               type="submit"
               disabled={running || loading}
-              className="rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              className="h-11 rounded-xl bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
             >
               {running ? 'Running evaluation…' : 'Run Evaluations'}
             </button>
@@ -199,7 +196,10 @@ export function EvalDashboard({ token }: { token: string }) {
           </p>
         ) : null}
         {error ? (
-          <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p
+            role="alert"
+            className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]"
+          >
             {error}
           </p>
         ) : null}

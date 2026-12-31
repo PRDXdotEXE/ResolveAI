@@ -48,7 +48,7 @@ export function MessageThread({
             <div
               className={`max-w-[min(80%,34rem)] rounded-xl px-3.5 py-2.5 text-sm leading-6 shadow-[var(--shadow-sm)] ${
                 mine
-                  ? 'rounded-br-md bg-[var(--primary)] text-white'
+                  ? 'rounded-br-md bg-[var(--primary-fill)] text-white'
                   : 'rounded-bl-md border border-[var(--border)] bg-white text-[var(--text)]'
               } ${pending ? 'opacity-70' : ''}`}
             >

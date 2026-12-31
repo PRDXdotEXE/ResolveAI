@@ -471,7 +471,7 @@ export default function CustomerChatPage() {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="h-9 rounded-md bg-[var(--primary)] px-3 text-xs font-semibold text-white"
+              className="h-10 rounded-md bg-[var(--primary-fill)] px-3 text-xs font-semibold text-white"
             >
               + New Conversation
             </button>
@@ -522,7 +522,7 @@ export default function CustomerChatPage() {
                       <span className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                         <span>{formatRelativeTime(conversation.updatedAt)}</span>
                         {preview && preview.unread > 0 ? (
-                          <span className="rounded-full bg-[var(--primary)] px-1.5 py-0.5 font-semibold text-white">
+                          <span className="rounded-full bg-[var(--primary-fill)] px-1.5 py-0.5 font-semibold text-white">
                             {preview.unread} unread
                           </span>
                         ) : null}

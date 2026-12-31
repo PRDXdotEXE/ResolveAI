@@ -10,12 +10,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <Logo tone="marketing" />
         </Link>
         <div className="max-w-md">
-          <p className="text-sm font-medium tracking-[0.16em] text-[var(--ai-accent)] uppercase">
-            Midnight Intelligence
-          </p>
-          <p className="mt-4 text-4xl leading-tight font-semibold tracking-tight">
-            Smarter Support.
-            <span className="gradient-text"> Always in Control.</span>
+          <p className="text-4xl leading-tight font-semibold tracking-tight">
+            Smarter Support. Always in Control.
           </p>
           <p className="mt-4 text-base leading-7 text-[var(--marketing-muted)]">
             AI drafts the reply from your own documents. A person approves, edits, or
@@ -23,7 +19,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </p>
         </div>
         <p className="text-sm text-[var(--marketing-muted)]">
-          Demo customer Casey Customer · Demo agent Alex Agent
+          Midnight Intelligence · Demo customer Casey Customer · Demo agent Alex Agent
         </p>
       </section>
       <section className="flex min-h-screen flex-col bg-white text-[var(--text)]">

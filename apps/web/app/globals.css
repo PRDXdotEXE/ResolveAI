@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 
 :root {
-  --primary: #6366f1;
-  --primary-hover: #4f46e5;
-  --primary-active: #4338ca;
+  --primary: #4f46e5;
+  --primary-fill: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-active: #3730a3;
   --primary-light: #eef2ff;
   --primary-subtle: #f5f3ff;
   --violet: #8b5cf6;
@@ -23,10 +24,10 @@
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
   --text: #0f172a;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
+  --text-secondary: #475569;
+  --text-muted: #475569;
   --text-disabled: #cbd5e1;
-  --ai: #6366f1;
+  --ai: #4f46e5;
   --ai-bg: #eef2ff;
   --ai-border: #c7d2fe;
   --ai-accent: #818cf8;
@@ -52,7 +53,7 @@
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, monospace;
-  --color-primary: #6366f1;
+  --color-primary: #4f46e5;
   --color-ink: #0f172a;
 }
 
@@ -116,18 +117,26 @@ samp {
 }
 
 .marketing-glow {
-  background:
-    radial-gradient(900px 420px at 15% -10%, rgba(99, 102, 241, 0.38), transparent 60%),
-    radial-gradient(700px 380px at 90% 0%, rgba(139, 92, 246, 0.28), transparent 55%),
-    radial-gradient(500px 280px at 70% 80%, rgba(6, 182, 212, 0.12), transparent 60%),
-    var(--marketing-bg);
+  background: var(--marketing-bg);
 }
 
-.gradient-text {
-  background: linear-gradient(120deg, #818cf8 0%, #6366f1 42%, #8b5cf6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+textarea,
+input {
+  caret-color: var(--primary-fill);
+}
+
+* {
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

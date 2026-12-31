@@ -150,10 +150,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-[0.14em] text-[var(--primary)] uppercase">
-            Knowledge
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Knowledge Base</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Knowledge Base</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
             Documents here are what drafts are allowed to cite. Uploads are read in the
             browser and sent as text to the existing knowledge-base API.
@@ -168,7 +165,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
         </button>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Metric label="Total Documents" value={String(metrics.totalDocuments)} />
         <Metric label="Indexed Documents" value={String(metrics.indexedDocuments)} />
         <Metric label="Total Chunks" value={String(metrics.totalChunks)} />
@@ -239,7 +236,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
         <button
           type="submit"
           disabled={saving}
-          className="h-11 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
+          className="h-11 rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
         >
           {saving ? 'Adding…' : 'Add Document'}
         </button>
@@ -365,7 +362,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="h-10 rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white disabled:opacity-60"
+                className="h-10 rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {saving ? 'Adding…' : 'Add Document'}
               </button>

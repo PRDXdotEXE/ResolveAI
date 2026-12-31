@@ -136,10 +136,7 @@ export function LearningDashboard({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold tracking-[0.14em] text-[var(--primary)] uppercase">
-            Intelligence
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Learning</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Learning</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
             These figures come from drafts that agents approved, edited, or rejected.
             They show what people change most often.
@@ -154,7 +151,7 @@ export function LearningDashboard({
               onClick={() => setRange(item.id)}
               className={`h-9 rounded-md px-3 text-sm font-semibold ${
                 range === item.id
-                  ? 'bg-[var(--primary)] text-white'
+                  ? 'bg-[var(--primary-fill)] text-white'
                   : 'bg-white text-[var(--text-secondary)] ring-1 ring-[var(--border)]'
               }`}
             >

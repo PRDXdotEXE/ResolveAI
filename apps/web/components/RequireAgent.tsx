@@ -65,7 +65,7 @@ export function RequireAgent({
             type="button"
             onClick={() => void switchToDemoAgent()}
             disabled={switching}
-            className="mt-4 h-10 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
+            className="mt-4 h-10 rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white disabled:opacity-60"
           >
             {switching ? 'Switching…' : 'Sign in as Demo Agent'}
           </button>

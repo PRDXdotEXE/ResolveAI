@@ -61,10 +61,7 @@ function SettingsWorkspace({ token }: { token: string }) {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header>
-        <p className="text-xs font-semibold tracking-[0.14em] text-[var(--primary)] uppercase">
-          Management
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
           Profile, live API health, and the model names recorded on evaluation runs.
           ResolveAI does not expose a separate team or model-config endpoint.

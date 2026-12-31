@@ -73,7 +73,7 @@
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: #6366f1;
+  background: #4f46e5;
   color: #fff;
 }
 
@@ -97,11 +97,11 @@
 .rs-source-page,
 .rs-sources-empty {
   margin: 0;
-  color: #64748b;
+  color: #475569;
 }
 
 .rs-queue-sub {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 13px;
 }
 
@@ -170,7 +170,7 @@
 
 .rs-thread-row span,
 .rs-thread-card p {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 13px;
 }
 
@@ -230,7 +230,7 @@
   height: 18px;
   padding: 0 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 650;
   line-height: 18px;
   white-space: nowrap;
@@ -250,13 +250,13 @@
 }
 
 .rs-pill-unread {
-  background: #6366f1;
+  background: #4f46e5;
   color: #fff;
 }
 
 .rs-pill-muted {
   background: #f1f5f9;
-  color: #64748b;
+  color: #475569;
 }
 
 .rs-dot {
@@ -302,7 +302,7 @@
 }
 
 .rs-source-kicker {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: #4338ca;
 }
@@ -326,7 +326,7 @@
 
 .rs-sparkle {
   flex: none;
-  color: #6366f1;
+  color: #4f46e5;
 }
 
 .rs-draft-title {
@@ -355,7 +355,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #6366f1;
+  background: #4f46e5;
 }
 
 .rs-draft-body {
@@ -379,7 +379,7 @@
   box-shadow: inset 0 0 0 1px #c7d2fe;
   color: #4338ca;
   font: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 650;
   line-height: 14px;
   cursor: pointer;
@@ -413,7 +413,7 @@
 
 .rs-btn-approve,
 .rs-generate {
-  background: #6366f1;
+  background: #4f46e5;
   color: #fff;
 }
 
@@ -435,7 +435,7 @@
   margin-left: auto;
   padding: 8px 10px;
   border-radius: 12px 12px 4px 12px;
-  background: #6366f1;
+  background: #4f46e5;
   color: #fff;
 }
 
@@ -448,7 +448,7 @@
 .rs-sent-meta {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 13px;
   color: rgba(255, 255, 255, 0.86);
 }
@@ -480,9 +480,9 @@
   height: 26px;
   overflow: visible;
   border-radius: 6px;
-  color: #64748b;
+  color: #475569;
   padding: 0 1px;
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 650;
   letter-spacing: -0.03em;
   white-space: nowrap;
@@ -521,7 +521,7 @@
 
 .rs-source-page {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 13px;
 }
 
@@ -530,7 +530,7 @@
   margin: 6px 0 0;
   overflow: hidden;
   color: #334155;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 14px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

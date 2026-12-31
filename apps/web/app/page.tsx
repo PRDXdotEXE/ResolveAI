@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  BadgeCheck,
   BookOpen,
   MessagesSquare,
   ShieldCheck,
@@ -88,7 +87,7 @@ export default function HomePage() {
             {user ? (
               <Link
                 href={user.role === 'CUSTOMER' ? '/chat' : '/inbox'}
-                className="inline-flex h-10 items-center rounded-md bg-[var(--primary)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+                className="inline-flex h-10 items-center rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
               >
                 Open workspace
               </Link>
@@ -107,11 +106,8 @@ export default function HomePage() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 overflow-x-hidden px-5 py-16 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.24fr)] lg:gap-12 lg:py-24">
           <div>
-            <p className="text-sm font-medium tracking-[0.18em] text-[var(--ai-accent)] uppercase">
-              ResolveAI
-            </p>
-            <h1 className="mt-4 max-w-xl text-5xl leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[56px]">
-              Smarter Support. Always in <span className="gradient-text">Control</span>.
+            <h1 className="max-w-xl text-5xl leading-[1.05] font-semibold tracking-tight sm:text-6xl lg:text-[56px]">
+              Smarter Support. Always in Control.
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-[var(--marketing-muted)] sm:text-lg">
               ResolveAI helps support teams answer from their own documents. The model
@@ -121,7 +117,7 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/chat"
-                className="inline-flex h-11 items-center rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+                className="inline-flex h-11 items-center rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
               >
                 Open Customer Chat
               </Link>
@@ -168,10 +164,10 @@ export default function HomePage() {
                   key={feature.title}
                   className="rounded-2xl border border-[var(--marketing-border)] bg-[var(--marketing-surface)] p-5"
                 >
-                  <span className="grid h-10 w-10 place-items-center rounded-lg bg-[var(--marketing-elevated)] text-[var(--ai-accent)]">
-                    <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
-                  </span>
-                  <h3 className="mt-4 text-base font-semibold">{feature.title}</h3>
+                  <h3 className="flex items-center gap-2 text-base font-semibold">
+                    <Icon className="h-4 w-4 text-[var(--ai-accent)]" strokeWidth={2} aria-hidden />
+                    {feature.title}
+                  </h3>
                   <p className="mt-2 text-sm leading-6 text-[var(--marketing-muted)]">
                     {feature.body}
                   </p>
@@ -209,11 +205,7 @@ export default function HomePage() {
         <section id="trust" className="mx-auto max-w-6xl px-5 py-16">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
             <div>
-              <p className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ai-accent)]">
-                <BadgeCheck className="h-4 w-4" strokeWidth={2} aria-hidden />
-                Human control
-              </p>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
                 AI that assists. Never takes over.
               </h2>
               <ul className="mt-5 space-y-3 text-sm leading-6 text-[var(--marketing-muted)]">
@@ -242,7 +234,7 @@ export default function HomePage() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/login"
-                className="inline-flex h-11 items-center rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+                className="inline-flex h-11 items-center rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
               >
                 Sign in
               </Link>

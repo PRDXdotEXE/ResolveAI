@@ -68,10 +68,7 @@ export function AnalyticsDashboard({ token }: { token: string }) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header>
-        <p className="text-xs font-semibold tracking-[0.14em] text-[var(--primary)] uppercase">
-          Intelligence
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Analytics</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
           Figures come from conversations and evaluation runs already stored by the API.
           Empty charts mean that data has not been recorded yet.

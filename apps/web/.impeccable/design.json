@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T04:52:00.000Z",
+  "title": "Design System: ResolveAI",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Review Indigo",
+        "canonical": "#4f46e5",
+        "tonalRamp": [
+          "#1e1b4b",
+          "#312e81",
+          "#3730a3",
+          "#4338ca",
+          "#4f46e5",
+          "#818cf8",
+          "#c7d2fe",
+          "#eef2ff"
+        ]
+      },
+      "marketing-bg": {
+        "role": "neutral",
+        "displayName": "Midnight",
+        "canonical": "#0b0f1a",
+        "tonalRamp": [
+          "#020617",
+          "#0b0f1a",
+          "#111827",
+          "#1f2937",
+          "#334155",
+          "#64748b",
+          "#94a3b8",
+          "#f8fafc"
+        ]
+      },
+      "app-bg": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "#f8fafc",
+        "tonalRamp": [
+          "#0f172a",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#cbd5e1",
+          "#e2e8f0",
+          "#f1f5f9",
+          "#f8fafc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing headline only."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Inbox, forms, and dashboard copy."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hairline-lift",
+        "value": "0 1px 2px rgba(15, 23, 42, 0.05)",
+        "purpose": "Quiet lift on buttons and cards."
+      },
+      {
+        "name": "card-lift",
+        "value": "0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px rgba(15, 23, 42, 0.05)",
+        "purpose": "Overlays and the health card."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-standard",
+        "value": "160ms ease",
+        "purpose": "Color and border state changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled indigo action for the next step.",
+      "html": "<button class=\"ds-btn-primary\">Open Customer Chat</button>",
+      "css": ".ds-btn-primary { background: #4f46e5; color: #fff; height: 44px; padding: 0 16px; border: none; border-radius: 6px; font: 600 14px Inter, sans-serif; } .ds-btn-primary:hover { background: #4338ca; } .ds-btn-primary:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard 44px field used on sign-in and forms.",
+      "html": "<input class=\"ds-input\" value=\"casey@resolveai.demo\" />",
+      "css": ".ds-input { height: 44px; width: 240px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0 12px; font: 14px Inter, sans-serif; color: #0f172a; } .ds-input:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; border-color: #4f46e5; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Midnight Intelligence",
+    "overview": "ResolveAI has two rooms. The public landing and the left half of sign-in sit on midnight navy, with indigo as the only live accent. The working product — chat, inbox, knowledge, evals, learning — is a bright, calm review desk. The contrast is intentional: marketing can feel nocturnal; the inbox has to stay readable for long shifts.\n\nThe system is operational, not decorative. Indigo marks the next action and AI-related surfaces. Status uses green, amber, and red with a label, never color alone. Density is compact in the inbox and more open on dashboards.",
+    "keyCharacteristics": [
+      "Midnight landing (#0b0f1a) against a bright workspace (#f8fafc)",
+      "One indigo action color, used for primary buttons, selection, and AI surfaces",
+      "Inter for UI, JetBrains Mono only for measurements and identifiers",
+      "Flat cards with a 1px border; shadow is a quiet lift, not a glow",
+      "Human-review controls stay visible: approve, edit, reject, retry, manual reply"
+    ],
+    "rules": [
+      {
+        "name": "The Two Rooms Rule",
+        "body": "Landing and auth brand panels stay midnight. The inbox, chat, and agent tools stay bright. Do not paint the working product dark to match the landing.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Action Rule",
+        "body": "Filled indigo is reserved for the next step. Secondary actions stay outlined or quiet.",
+        "section": "colors"
+      },
+      {
+        "name": "The Solid Headline Rule",
+        "body": "Headlines use solid ink or midnight text. Emphasis is weight, not gradient text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Desk Rule",
+        "body": "Inbox surfaces stay flat. A shadow appears for overlays, not for every card.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep Midnight Intelligence as a dark landing and a bright workspace.",
+      "Do use Action Indigo (#4f46e5) for filled buttons with white labels.",
+      "Do keep 44px targets on primary actions and visible :focus-visible rings.",
+      "Do label status with words: Open, Grounded, AI draft unavailable, Too many requests.",
+      "Do let long subjects, citations, and table rows wrap or scroll inside their pane."
+    ],
+    "donts": [
+      "Don't use gradient text, spotlight glows, or tracked uppercase kickers above headings.",
+      "Don't rely on color alone for grounding, errors, or unread state.",
+      "Don't hide Generate AI Draft, Retry, or manual reply behind hover.",
+      "Don't introduce a second accent for primary actions.",
+      "Don't drop functional text below 11px."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "91e261b87e309a8f0fb45d0bd701efdec02042f54418525f1006b0a4d17fe8b8"
+  }
+}

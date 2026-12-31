@@ -656,7 +656,7 @@ function AgentInboxPage() {
             type="button"
             onClick={() => void switchToDemoAgent()}
             disabled={switching}
-            className="mt-4 h-10 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-white disabled:opacity-60"
+            className="mt-4 h-10 rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white disabled:opacity-60"
           >
             {switching ? 'Switching…' : 'Sign in as Demo Agent'}
           </button>
@@ -724,7 +724,7 @@ function AgentInboxPage() {
                 }}
                 className={`h-8 rounded-md px-2.5 text-xs font-semibold ${
                   filter === item.id
-                    ? 'bg-[var(--primary)] text-white'
+                    ? 'bg-[var(--primary-fill)] text-white'
                     : 'bg-white text-[var(--text-secondary)] ring-1 ring-[var(--border)]'
                 }`}
               >
@@ -782,7 +782,7 @@ function AgentInboxPage() {
                     <span className="mt-1.5 flex items-center justify-between gap-2">
                       <ConversationStatusBadge status={conversation.status} />
                       {preview && preview.unread > 0 ? (
-                        <span className="rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="rounded-full bg-[var(--primary-fill)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
                           {preview.unread} unread
                         </span>
                       ) : null}
@@ -802,7 +802,7 @@ function AgentInboxPage() {
       >
         {selected ? (
           <>
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
@@ -814,7 +814,7 @@ function AgentInboxPage() {
                 </button>
                 <Avatar label={selected.subject} size={36} />
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold">{selected.subject}</h2>
+                  <h2 className="line-clamp-2 font-semibold break-words">{selected.subject}</h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <ConversationStatusBadge status={selected.status} />
                     <ConnectionPill state={connection} />
