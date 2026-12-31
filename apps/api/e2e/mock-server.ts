@@ -73,6 +73,14 @@ type Draft = {
     changeRatio: number;
     levenshtein: number;
   } | null;
+  route?: {
+    chosenTier: 'FAST' | 'STRONG';
+    servedTier: 'FAST' | 'STRONG';
+    model: string;
+    reasons: string[];
+    fallback: boolean;
+    summary: string;
+  } | null;
   reviewedById: string | null;
   reviewedAt: string | null;
   createdAt: string;
@@ -137,6 +145,7 @@ type EvalRun = {
   promptVersion: string;
   chatModel: string;
   embeddingModel: string;
+  routeMode: 'ROUTER' | 'FAST' | 'STRONG';
   status: 'RUNNING' | 'COMPLETED' | 'FAILED';
   totalCases: number;
   scoredCases: number;
@@ -149,6 +158,22 @@ type EvalRun = {
   citationAccuracy: number | null;
   keyPointCoverage: number | null;
   refusalAccuracy: number | null;
+  routeBreakdown: Array<{
+    tier: 'FAST' | 'STRONG';
+    totalCases: number;
+    scoredCases: number;
+    passedCases: number;
+    failedCases: number;
+    erroredCases: number;
+    fallbackCount: number;
+    retrievalRecall: number | null;
+    citationAccuracy: number | null;
+    keyPointCoverage: number | null;
+    refusalAccuracy: number | null;
+    avgLatencyMs: number | null;
+    estimatedCostUsd: number;
+  }>;
+  fallbackRate: number | null;
   categoryBreakdown: Array<{
     category: EvalCase['category'];
     totalCases: number;
@@ -693,6 +718,14 @@ function groundedDraft(conversation: Conversation, trigger: Message): Draft {
     confidence: 0.86,
     needsHuman: false,
     editSummary: null,
+    route: {
+      chosenTier: 'FAST',
+      servedTier: 'FAST',
+      model: 'e2e-mock-fast',
+      reasons: ['HIGH_RETRIEVAL_CONFIDENCE'],
+      fallback: false,
+      summary: 'Fast model, high retrieval confidence',
+    },
     reviewedById: null,
     reviewedAt: null,
     createdAt: nowIso(),
@@ -705,6 +738,7 @@ function summarizeRun(run: EvalRun): Omit<EvalRun, 'results'> {
     promptVersion: run.promptVersion,
     chatModel: run.chatModel,
     embeddingModel: run.embeddingModel,
+    routeMode: run.routeMode,
     status: run.status,
     totalCases: run.totalCases,
     scoredCases: run.scoredCases,
@@ -718,6 +752,8 @@ function summarizeRun(run: EvalRun): Omit<EvalRun, 'results'> {
     keyPointCoverage: run.keyPointCoverage,
     refusalAccuracy: run.refusalAccuracy,
     categoryBreakdown: run.categoryBreakdown,
+    routeBreakdown: run.routeBreakdown,
+    fallbackRate: run.fallbackRate,
     avgLatencyMs: run.avgLatencyMs,
     p95LatencyMs: run.p95LatencyMs,
     totalInputTokens: run.totalInputTokens,
@@ -1131,6 +1167,19 @@ app.get('/api/learning/insights', (req, res) => {
         },
       ],
       rejectReasons: [{ reason: 'Wrong info', count: 1 }],
+      routing: {
+        totalDrafts: 2,
+        fastCount: 1,
+        strongCount: 1,
+        skippedCount: 0,
+        fallbackCount: 0,
+        fastShare: 0.5,
+        strongShare: 0.5,
+        fallbackRate: 0,
+        avgLatencyMs: 42,
+        avgFastLatencyMs: 30,
+        avgStrongLatencyMs: 54,
+      },
     },
   });
 });
@@ -1385,6 +1434,9 @@ app.post('/api/evals/runs', (req, res) => {
     promptVersion,
     chatModel: 'e2e-mock-chat',
     embeddingModel: 'e2e-mock-embed',
+    routeMode: (req.body?.routeMode === 'FAST' || req.body?.routeMode === 'STRONG'
+      ? req.body.routeMode
+      : 'ROUTER') as EvalRun['routeMode'],
     status: 'COMPLETED',
     totalCases: results.length,
     scoredCases: results.length,
@@ -1397,6 +1449,24 @@ app.post('/api/evals/runs', (req, res) => {
     citationAccuracy: 1,
     keyPointCoverage: 1,
     refusalAccuracy: 1,
+    routeBreakdown: [
+      {
+        tier: 'FAST',
+        totalCases: results.length,
+        scoredCases: results.length,
+        passedCases: results.length,
+        failedCases: 0,
+        erroredCases: 0,
+        fallbackCount: 0,
+        retrievalRecall: 1,
+        citationAccuracy: 1,
+        keyPointCoverage: 1,
+        refusalAccuracy: 1,
+        avgLatencyMs: 35,
+        estimatedCostUsd: results.length * 0.0001,
+      },
+    ],
+    fallbackRate: 0,
     categoryBreakdown: [
       {
         category: 'CORE',

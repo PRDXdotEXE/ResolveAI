@@ -1,8 +1,12 @@
 import {
   DraftCitationSchema,
+  DraftRouteSchema,
   EditSummarySchema,
   EvalCategoryMetricsSchema,
+  EvalRouteMetricsSchema,
   LearnedFromExampleSchema,
+  RouteModeSchema,
+  RouteReasonSchema,
   type AiDraft,
   type Conversation,
   type EvalCase,
@@ -122,6 +126,7 @@ export function serializeDraft(draft: DraftRecord): AiDraft {
   const learnedFrom = LearnedFromExampleSchema.array().safeParse(
     readLearnedFrom(draft.generationMeta),
   );
+  const route = DraftRouteSchema.nullable().safeParse(readRoute(draft.generationMeta));
 
   return {
     id: draft.id,
@@ -139,6 +144,7 @@ export function serializeDraft(draft: DraftRecord): AiDraft {
     needsHuman: draft.needsHuman ?? false,
     editSummary: editSummary.success ? editSummary.data : null,
     learnedFrom: learnedFrom.success ? learnedFrom.data : [],
+    route: route.success ? route.data : null,
     reviewedById: draft.reviewedById,
     reviewedAt: draft.reviewedAt ? draft.reviewedAt.toISOString() : null,
     createdAt: draft.createdAt.toISOString(),
@@ -153,6 +159,16 @@ function readLearnedFrom(generationMeta: unknown): unknown {
     return generationMeta.learnedFrom;
   }
   return [];
+}
+
+function readRoute(generationMeta: unknown): unknown {
+  if (!generationMeta || typeof generationMeta !== 'object') {
+    return null;
+  }
+  if ('route' in generationMeta) {
+    return generationMeta.route;
+  }
+  return null;
 }
 
 type EvalCaseRecord = {
@@ -172,6 +188,7 @@ type EvalRunRecord = {
   promptVersion: string;
   chatModel: string;
   embeddingModel: string;
+  routeMode?: string;
   status: EvalRunStatus;
   totalCases: number;
   scoredCases?: number;
@@ -185,6 +202,8 @@ type EvalRunRecord = {
   keyPointCoverage?: number | null;
   refusalAccuracy: number | null;
   categoryBreakdown?: unknown;
+  routeBreakdown?: unknown;
+  fallbackRate?: number | null;
   avgLatencyMs: number | null;
   p95LatencyMs: number | null;
   totalInputTokens: number;
@@ -224,6 +243,10 @@ type EvalCaseResultRecord = {
   estimatedCostUsd: number;
   error: string | null;
   errorKind?: EvalErrorKind | null;
+  routeTier?: string | null;
+  routeModel?: string | null;
+  routeFallback?: boolean;
+  routeReasons?: unknown;
 };
 
 export function serializeEvalCase(evalCase: EvalCaseRecord): EvalCase {
@@ -246,6 +269,7 @@ export function serializeEvalRunSummary(run: EvalRunRecord): EvalRunSummary {
     promptVersion: run.promptVersion,
     chatModel: run.chatModel,
     embeddingModel: run.embeddingModel,
+    routeMode: parseRouteMode(run.routeMode),
     status: run.status,
     totalCases: run.totalCases,
     scoredCases: run.scoredCases ?? Math.max(0, run.totalCases - (run.erroredCases ?? 0)),
@@ -261,6 +285,8 @@ export function serializeEvalRunSummary(run: EvalRunRecord): EvalRunSummary {
     keyPointCoverage: run.keyPointCoverage ?? null,
     refusalAccuracy: run.refusalAccuracy,
     categoryBreakdown: parseCategoryBreakdown(run.categoryBreakdown),
+    routeBreakdown: parseRouteBreakdown(run.routeBreakdown),
+    fallbackRate: run.fallbackRate ?? null,
     avgLatencyMs: run.avgLatencyMs,
     p95LatencyMs: run.p95LatencyMs,
     totalInputTokens: run.totalInputTokens,
@@ -305,11 +331,33 @@ export function serializeEvalCaseResult(result: EvalCaseResultRecord): EvalCaseR
     estimatedCostUsd: result.estimatedCostUsd,
     error: result.error,
     errorKind: result.errorKind ?? (result.error ? 'PROVIDER' : null),
+    routeTier:
+      result.routeTier === 'FAST' || result.routeTier === 'STRONG'
+        ? result.routeTier
+        : null,
+    routeModel: result.routeModel ?? null,
+    routeFallback: result.routeFallback ?? false,
+    routeReasons: parseRouteReasons(result.routeReasons),
   };
 }
 
 function parseCategoryBreakdown(value: unknown) {
   const parsed = EvalCategoryMetricsSchema.array().safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+function parseRouteBreakdown(value: unknown) {
+  const parsed = EvalRouteMetricsSchema.array().safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+function parseRouteMode(value: unknown) {
+  const parsed = RouteModeSchema.safeParse(value);
+  return parsed.success ? parsed.data : 'ROUTER';
+}
+
+function parseRouteReasons(value: unknown) {
+  const parsed = RouteReasonSchema.array().safeParse(value);
   return parsed.success ? parsed.data : [];
 }
 

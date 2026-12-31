@@ -8,6 +8,7 @@ import type {
   EvalExpectedBehavior,
   EvalRunDetail,
   EvalRunSummary,
+  RouteMode,
 } from '@resolveai/shared';
 import { api } from '@/lib/api';
 import { userFacingError } from '@/lib/errors';
@@ -32,6 +33,7 @@ export function EvalDashboard({ token }: { token: string }) {
   const [selectedRun, setSelectedRun] = useState<EvalRunDetail | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [promptVersion, setPromptVersion] = useState('v3-learning');
+  const [routeMode, setRouteMode] = useState<RouteMode>('ROUTER');
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export function EvalDashboard({ token }: { token: string }) {
     try {
       const created = await api.evals.createRun(token, {
         promptVersion: promptVersion.trim() || undefined,
+        routeMode,
       });
       setSelectedRun(created.run);
       setRuns((current) => [
@@ -180,6 +183,18 @@ export function EvalDashboard({ token }: { token: string }) {
                 className="w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)] sm:w-40"
               />
             </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-[var(--muted)]">Route</span>
+              <select
+                value={routeMode}
+                onChange={(event) => setRouteMode(event.target.value as RouteMode)}
+                className="h-[42px] w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm outline-none focus:border-[var(--accent)] sm:w-40"
+              >
+                <option value="ROUTER">Router</option>
+                <option value="FAST">Always fast</option>
+                <option value="STRONG">Always strong</option>
+              </select>
+            </label>
             <button
               type="submit"
               disabled={running || loading}
@@ -260,6 +275,55 @@ export function EvalDashboard({ token }: { token: string }) {
                     <td className="px-2 py-2 text-[var(--muted)]">
                       {run.chatModel} / {run.embeddingModel}
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
+        <h2 className="text-lg font-semibold">Per-route breakdown</h2>
+        {!selectedRun || selectedRun.routeBreakdown.length === 0 ? (
+          <p className="mt-3 text-sm text-[var(--muted)]">
+            Run the suite to compare fast and strong drafts, fallback rate, latency,
+            and estimated cost.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <p className="mb-3 text-sm text-[var(--muted)]">
+              Mode {selectedRun.routeMode.toLowerCase()}
+              {selectedRun.fallbackRate !== null
+                ? ` · fallback ${formatPercent(selectedRun.fallbackRate)}`
+                : ''}
+              {` · avg latency ${formatLatency(selectedRun.avgLatencyMs)}`}
+              {` · estimated cost ${formatUsd(selectedRun.estimatedCostUsd)}`}
+            </p>
+            <table className="min-w-full text-left text-sm">
+              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+                <tr>
+                  <th className="px-2 py-2 font-medium">Tier</th>
+                  <th className="px-2 py-2 font-medium">Passed</th>
+                  <th className="px-2 py-2 font-medium">Fallback</th>
+                  <th className="px-2 py-2 font-medium">Latency</th>
+                  <th className="px-2 py-2 font-medium">Cost</th>
+                  <th className="px-2 py-2 font-medium">Citations</th>
+                  <th className="px-2 py-2 font-medium">Key points</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedRun.routeBreakdown.map((row) => (
+                  <tr key={row.tier} className="border-t border-[var(--line)]">
+                    <td className="px-2 py-2 font-medium">{row.tier}</td>
+                    <td className="px-2 py-2">
+                      {row.passedCases}/{row.scoredCases}
+                    </td>
+                    <td className="px-2 py-2">{row.fallbackCount}</td>
+                    <td className="px-2 py-2">{formatLatency(row.avgLatencyMs)}</td>
+                    <td className="px-2 py-2">{formatUsd(row.estimatedCostUsd)}</td>
+                    <td className="px-2 py-2">{formatPercent(row.citationAccuracy)}</td>
+                    <td className="px-2 py-2">{formatPercent(row.keyPointCoverage)}</td>
                   </tr>
                 ))}
               </tbody>

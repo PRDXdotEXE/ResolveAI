@@ -32,14 +32,15 @@ export function createGeminiProviders(options: GeminiClientOptions): {
 
   return {
     llm: {
-      async generateDraft(prompt, signal) {
+      async generateDraft(prompt, signal, generateOptions) {
         const started = Date.now();
+        const model = sanitizeModelId(generateOptions?.model ?? chatModel);
         const payload = await geminiRequest({
           apiKey: options.apiKey,
           fetchImpl,
           timeoutMs,
           signal,
-          path: `/models/${chatModel}:generateContent`,
+          path: `/models/${model}:generateContent`,
           body: {
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
@@ -56,7 +57,7 @@ export function createGeminiProviders(options: GeminiClientOptions): {
           tokenCost: readTokenCost(payload),
           promptTokens: readUsage(payload, 'promptTokenCount'),
           completionTokens: readUsage(payload, 'candidatesTokenCount'),
-          model: chatModel,
+          model,
         } satisfies LlmGenerationResult;
       },
     },
@@ -237,4 +238,12 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function sanitizeModelId(model: string): string {
+  const trimmed = model.trim();
+  if (!/^[A-Za-z0-9._-]+$/.test(trimmed)) {
+    throw new AppError(500, 'AI_PROVIDER_ERROR', 'Gemini model id is invalid');
+  }
+  return trimmed;
 }

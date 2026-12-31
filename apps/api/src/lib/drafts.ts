@@ -82,6 +82,7 @@ export async function generateConversationDraft(
     learnedExampleIds: generated.learnedExamples.map((example) => example.id),
     learnedLessons: generated.learnedLessons.map((lesson) => lesson.lesson),
     learnedFrom: learnedFromPayload(generated.learnedExamples),
+    route: generated.route,
   };
 
   await markPendingDraftsStale(db, conversation.id, io);

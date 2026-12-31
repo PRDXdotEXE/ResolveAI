@@ -6,10 +6,13 @@ import { checkEvalThresholds } from '../lib/evals/thresholds.js';
 import { createFakeAiRuntime } from '../lib/rag/fake.js';
 import { isOfflineDemoRuntime } from '../lib/evals/replayMetrics.js';
 import { createDefaultAiRuntime } from '../lib/rag/runtime.js';
+import type { RouteMode } from '@resolveai/shared';
 
 type CliOptions = {
   ci: boolean;
   live: boolean;
+  compare: boolean;
+  routeMode: RouteMode;
 };
 
 async function main(): Promise<void> {
@@ -40,14 +43,26 @@ async function main(): Promise<void> {
           embeddingModel: 'fake-embedding',
         })
       : createDefaultAiRuntime();
-    const run = await executeEvalRun(db, ai, agent, {
-      promptVersion: options.ci ? 'ci-deterministic' : 'v3-learning',
-    });
 
-    printReport(run, options);
+    const modes: RouteMode[] = options.compare
+      ? ['ROUTER', 'STRONG', 'FAST']
+      : [options.routeMode];
+    const runs = [];
+    for (const routeMode of modes) {
+      const run = await executeEvalRun(db, ai, agent, {
+        promptVersion: options.ci ? 'ci-deterministic' : 'v3-learning',
+        routeMode,
+      });
+      printReport(run, options, routeMode);
+      runs.push(run);
+    }
+
+    if (options.compare) {
+      printComparison(runs);
+    }
 
     if (options.ci) {
-      const gate = checkEvalThresholds(run);
+      const gate = checkEvalThresholds(runs[0]!);
       if (!gate.ok) {
         for (const failure of gate.failures) {
           console.error(`CI eval gate failed: ${failure}`);
@@ -63,23 +78,34 @@ async function main(): Promise<void> {
 }
 
 function parseArgs(argv: string[]): CliOptions {
+  const routeFlag = argv.find((arg) => arg.startsWith('--route='));
+  const routeValue = routeFlag?.slice('--route='.length).toUpperCase();
+  const routeMode: RouteMode =
+    routeValue === 'FAST' || routeValue === 'STRONG' || routeValue === 'ROUTER'
+      ? routeValue
+      : 'ROUTER';
   return {
     ci: argv.includes('--ci'),
     live: argv.includes('--live'),
+    compare: argv.includes('--compare'),
+    routeMode,
   };
 }
 
 function printReport(
   run: Awaited<ReturnType<typeof executeEvalRun>>,
   options: CliOptions,
+  routeMode: RouteMode,
 ): void {
   const runtimeLabel = isOfflineDemoRuntime({
-    chatModel: run.chatModel,
+    chatModel: run.chatModel.includes('fake-') ? 'fake-gemini' : run.chatModel,
     embeddingModel: run.embeddingModel,
   })
     ? 'fake-runtime'
     : 'gemini';
-  console.log(`ResolveAI eval report (${runtimeLabel}${options.ci ? ', CI tier' : ''})`);
+  console.log(
+    `ResolveAI eval report (${runtimeLabel}${options.ci ? ', CI tier' : ''}, route ${routeMode})`,
+  );
   console.log(`run: ${run.id}`);
   console.log(`prompt: ${run.promptVersion}`);
   console.log(`models: ${run.chatModel} / ${run.embeddingModel}`);
@@ -93,11 +119,22 @@ function printReport(
   console.log(`refusal correctness: ${formatMetric(run.refusalAccuracy)}`);
   console.log(`groundedness: ${formatMetric(run.avgGroundedness)}`);
   console.log(`relevance: ${formatMetric(run.avgRelevance)}`);
+  console.log(`avg latency: ${formatMetric(run.avgLatencyMs)} ms`);
+  console.log(`estimated cost USD: ${run.estimatedCostUsd.toFixed(6)}`);
+  console.log(`fallback rate: ${formatMetric(run.fallbackRate)}`);
   console.log('per-category:');
   for (const row of run.categoryBreakdown) {
     console.log(
       `  ${row.category}: ${row.passedCases}/${row.scoredCases} passed, ${row.erroredCases} errored, retrieval ${formatMetric(row.retrievalRecall)}, citation ${formatMetric(row.citationAccuracy)}, key points ${formatMetric(row.keyPointCoverage)}, refusal ${formatMetric(row.refusalAccuracy)}`,
     );
+  }
+  if (run.routeBreakdown.length > 0) {
+    console.log('per-route:');
+    for (const row of run.routeBreakdown) {
+      console.log(
+        `  ${row.tier}: ${row.passedCases}/${row.scoredCases} passed, ${row.erroredCases} errored, fallback ${row.fallbackCount}, latency ${formatMetric(row.avgLatencyMs)} ms, cost ${row.estimatedCostUsd.toFixed(6)}, retrieval ${formatMetric(row.retrievalRecall)}, citation ${formatMetric(row.citationAccuracy)}, key points ${formatMetric(row.keyPointCoverage)}, refusal ${formatMetric(row.refusalAccuracy)}`,
+      );
+    }
   }
 
   const failed = run.results.filter((result) => result.outcome === 'FAILED');
@@ -113,6 +150,17 @@ function printReport(
     for (const result of errored) {
       console.log(`  - ${result.caseName}: ${result.errorKind ?? 'INFRA'} ${result.error ?? ''}`);
     }
+  }
+}
+
+function printComparison(
+  runs: Array<Awaited<ReturnType<typeof executeEvalRun>>>,
+): void {
+  console.log('route comparison:');
+  for (const run of runs) {
+    console.log(
+      `  ${run.routeMode}: pass ${formatRatio(run.passedCases, run.scoredCases)}, latency ${formatMetric(run.avgLatencyMs)} ms, cost ${run.estimatedCostUsd.toFixed(6)}, fallback ${formatMetric(run.fallbackRate)}`,
+    );
   }
 }
 

@@ -215,6 +215,10 @@ function EvaluationTab({ draft }: { draft: AiDraft | null }) {
       value: draft.tokenCost === null ? '—' : `${draft.tokenCost}`,
     },
     { label: 'Needs human', value: draft.needsHuman ? 'Yes' : 'No' },
+    {
+      label: 'Route',
+      value: draft.route?.summary ?? '—',
+    },
   ];
 
   return (

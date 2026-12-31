@@ -18,6 +18,8 @@ export type FakeAiOptions = {
   kbRateLimit?: { limit: number; windowMs: number };
   evalRateLimit?: { limit: number; windowMs: number };
   chatModel?: string;
+  fastModel?: string;
+  strongModel?: string;
   embeddingModel?: string;
 };
 
@@ -29,6 +31,8 @@ export function createFakeAiRuntime(options: FakeAiOptions = {}): AiRuntime {
     topK: options.topK ?? 4,
     minSimilarity: options.minSimilarity ?? 0.35,
     chatModel: options.chatModel ?? 'fake-gemini',
+    fastModel: options.fastModel ?? 'fake-gemini-fast',
+    strongModel: options.strongModel ?? 'fake-gemini-strong',
     embeddingModel: options.embeddingModel ?? 'fake-embedding',
     draftRateLimit: options.draftRateLimit ?? { limit: 30, windowMs: 60_000 },
     kbRateLimit: options.kbRateLimit ?? { limit: 30, windowMs: 60_000 },
@@ -50,7 +54,7 @@ export function createFakeLlmProvider(
   generate?: FakeAiOptions['generate'],
 ): LlmProvider {
   return {
-    async generateDraft(prompt, signal) {
+    async generateDraft(prompt, signal, options) {
       throwIfAborted(signal);
       const started = Date.now();
       const raw = generate ? await generate(prompt, signal) : defaultGenerate(prompt);
@@ -61,7 +65,7 @@ export function createFakeLlmProvider(
         tokenCost: 0,
         promptTokens: prompt.length,
         completionTokens: 32,
-        model: 'fake-gemini',
+        model: options?.model ?? 'fake-gemini',
       } satisfies LlmGenerationResult;
     },
   };

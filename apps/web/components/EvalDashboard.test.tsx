@@ -22,6 +22,7 @@ const runSummary = {
   promptVersion: 'v1',
   chatModel: 'gemini-3.5-flash-lite',
   embeddingModel: 'gemini-embedding-001',
+  routeMode: 'ROUTER' as const,
   status: 'COMPLETED' as const,
   totalCases: 1,
   scoredCases: 1,
@@ -34,6 +35,24 @@ const runSummary = {
   citationAccuracy: 1,
   keyPointCoverage: 1,
   refusalAccuracy: 1,
+  routeBreakdown: [
+    {
+      tier: 'FAST' as const,
+      totalCases: 1,
+      scoredCases: 1,
+      passedCases: 1,
+      failedCases: 0,
+      erroredCases: 0,
+      fallbackCount: 0,
+      retrievalRecall: 1,
+      citationAccuracy: 1,
+      keyPointCoverage: 1,
+      refusalAccuracy: 1,
+      avgLatencyMs: 350,
+      estimatedCostUsd: 0.0012,
+    },
+  ],
+  fallbackRate: 0,
   categoryBreakdown: [
     {
       category: 'CORE' as const,
@@ -96,6 +115,10 @@ const runDetail = {
       estimatedCostUsd: 0.0012,
       error: null,
       errorKind: null,
+      routeTier: 'FAST',
+      routeModel: 'fake-gemini-fast',
+      routeFallback: false,
+      routeReasons: ['HIGH_RETRIEVAL_CONFIDENCE'],
     },
   ],
 };
@@ -138,6 +161,7 @@ describe('EvalDashboard', () => {
     expect(await screen.findByText('Pass Rate')).toBeTruthy();
     expect(screen.getByText('Retrieval Recall')).toBeTruthy();
     expect(screen.getByText('Key-point Coverage')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Per-route breakdown' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Per-category breakdown' })).toBeTruthy();
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Refund window').length).toBeGreaterThan(0);
