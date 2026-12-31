@@ -154,11 +154,13 @@ Prefer Neon’s pooled connection string (`-pooler` in the hostname) for `DATABA
 
 Render free web services spin down after **15 minutes** with no inbound traffic. After a sleep, the first request waits for the whole cold start. On 2026-12-30 that wait was **105.5 seconds** for `GET /health` while the live Start Command still ran pnpm, migrate, and seed. Once the API was awake, `POST /api/auth/demo` returned in about **0.3 seconds** and password login in about **0.8–1.0 seconds**.
 
-This repository does **not** use GitHub Actions to ping the API. After this change lands, set up [cron-job.org](https://cron-job.org) **before or immediately after merging**. Until that monitor is running, the free instance will sleep again after 15 minutes idle.
+The primary keep-alive is built into the API. After listen, when `NODE_ENV=production` and a public URL is available, the process sends `GET <public URL>/health` about 5 seconds after boot and then every **12 minutes**. The request uses the public HTTPS URL so it goes through Render’s edge and counts as inbound traffic. Render sets `RENDER_EXTERNAL_URL` automatically. `KEEP_ALIVE_URL` can override that URL. `KEEP_ALIVE_INTERVAL_MS` defaults to `720000`. Set `KEEP_ALIVE_ENABLED=false` to turn the timer off. Local development and tests leave it disabled. This repository does **not** use GitHub Actions to ping the API.
 
 `GET /health` is public, returns HTTP 200 and `{"status":"ok"}`, and does not query Neon, Gemini, or any other external service.
 
-### Set up cron-job.org
+cron-job.org is an optional backup if you also want an external monitor and failure email. It is not required for the self-ping.
+
+### Optional cron-job.org backup
 
 1. Open [https://cron-job.org](https://cron-job.org) and create a free account, then confirm the email they send.
 2. Sign in and open **Cronjobs**.
@@ -167,21 +169,23 @@ This repository does **not** use GitHub Actions to ping the API. After this chan
 5. Set **URL** to `https://resolveai-api-oej8.onrender.com/health`.
 6. Set the request method to **GET**. Leave authentication empty. `/health` is public.
 7. Set the schedule to every **10 minutes**. In the schedule editor, keep hours, days, months, and weekdays on “every”, and choose minutes `0, 10, 20, 30, 40, 50` (or the equivalent “every 10 minutes” option).
-8. Open **Notifications** and enable email when **execution of the cronjob fails**. That sends mail to the account address if `/health` does not return success.
-9. Optionally enable **Save responses** so the last executions show the response body.
-10. Click **Create**, then confirm the job is enabled.
-11. Open the job after the first run and check that the last execution is HTTP 200 with `{"status":"ok"}`.
-
-cron-job.org waits at most **30 seconds** for a response. A sleeping instance whose boot still takes longer than 30 seconds can make that ping fail and send a failure email, even if the request started the wake. The next 10-minute run should succeed if the instance stayed up.
+8. Open **Notifications** and enable email when **execution of the cronjob fails**.
+9. Click **Create**, then confirm the job is enabled.
 
 ### Free-tier limits
 
-- Render allows **750 free instance hours per workspace per month**. One always-on free web service uses about **744 hours in a 31-day month**. Another free service in the same workspace, such as `merobazzar`, can exhaust the remaining hours.
+- The self-ping cannot wake a service that is already asleep. Only a restart, deploy, or visitor does that. After the process is running again, the timer resumes.
 - Render can still **restart or redeploy** the service. Each restart is another cold boot until Node is listening again.
-- If the monitor fails, is paused, or is auto-disabled after repeated failures, the next visitor pays the cold-start wait. The UI shows **Connecting…** and a **Retry** button; it does not claim the sleep is gone.
-- Keep-alive pings reduce idle sleep. They do not remove boot time after a deploy, crash, or missed ping.
+- Render allows **750 free instance hours per workspace per month**. Keeping one free web service always on uses about **744 hours in a 31-day month**. This workspace also has the free service `merobazzar`, which can exhaust the remaining hours.
+- If the process is asleep, crashed, or the self-ping fails, the next visitor pays the cold-start wait. The UI shows **Connecting…** and a **Retry** button.
 
 Until the Render dashboard Start Command is changed, a cold boot still pays migrate and seed time. See **Production migrate and seed** above.
+
+### Verify after deploy
+
+1. Deploy the API and open the Render logs for `resolveai-api`.
+2. After boot, look for `Keep-alive ping ok: HTTP 200`. A later line should appear about every 12 minutes.
+3. Leave the site unused for **30+ minutes**, then open the live demo. The first request should stay fast if the self-ping kept the instance awake. This repository does not treat that production check as already verified.
 
 ## Commands
 
@@ -220,6 +224,9 @@ Copy `.env.example`. Use placeholder values only; never commit secrets.
 | `AI_TIMEOUT_MS`          | Gemini request timeout                           | `15000`                                                                   |
 | `LEARNING_ENABLED`       | Include past approved replies in draft prompts   | `true`                                                                    |
 | `WEB_ORIGIN`             | CORS / Socket.IO origin                          | `http://localhost:3000,http://127.0.0.1:3000`                             |
+| `KEEP_ALIVE_ENABLED`     | Set `false` to disable the production self-ping  | `true`                                                                    |
+| `KEEP_ALIVE_URL`         | Optional public API origin override              | `https://resolveai-api-oej8.onrender.com`                                 |
+| `KEEP_ALIVE_INTERVAL_MS` | Self-ping interval                               | `720000`                                                                  |
 
 Default Vitest suites mock Prisma and Gemini. `GET /health` is a liveness probe and does not query the database.
 
