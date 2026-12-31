@@ -743,7 +743,7 @@ app.use(
 app.use(express.json());
 
 app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', db: 'up', pgvector: true });
+  res.status(200).json({ status: 'ok' });
 });
 
 app.post('/__e2e/reset', (_req, res) => {

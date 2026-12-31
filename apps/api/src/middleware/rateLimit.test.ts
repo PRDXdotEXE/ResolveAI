@@ -158,7 +158,7 @@ describe('HTTP rate limits', () => {
       const response = await request(app).get('/health');
       statuses.push(response.status);
     }
-    expect(statuses.every((status) => status === 200 || status === 503)).toBe(true);
+    expect(statuses.every((status) => status === 200)).toBe(true);
     expect(statuses).not.toContain(429);
   });
 });

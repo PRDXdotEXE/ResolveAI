@@ -1,6 +1,5 @@
 export {
   HealthOkResponseSchema,
-  HealthErrorResponseSchema,
   HealthResponseSchema,
   UserRoleSchema,
   PublicUserSchema,
@@ -89,7 +88,6 @@ export {
   LearningInsightsSchema,
   LearningInsightsResponseSchema,
   type HealthOkResponse,
-  type HealthErrorResponse,
   type HealthResponse,
   type UserRole,
   type PublicUser,

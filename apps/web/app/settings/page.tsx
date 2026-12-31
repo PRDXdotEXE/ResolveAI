@@ -107,8 +107,9 @@ function SettingsWorkspace({ token }: { token: string }) {
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <h2 className="text-base font-semibold">Model status</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-          `/health` reports the database and pgvector. Chat and embedding model names
-          are stored on evaluation runs, so they appear here only after a run exists.
+          `/health` is a public liveness check and returns status ok. Chat and embedding
+          model names are stored on evaluation runs, so they appear here only after a run
+          exists.
         </p>
         {runState === 'loading' ? (
           <p className="mt-3 text-sm text-[var(--text-secondary)]">

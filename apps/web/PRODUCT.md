@@ -30,7 +30,7 @@ The product is not an autonomous chatbot. Retrieval stays tied to the team's own
 - Customers land on `/chat`. Agents land on `/inbox`, with `/knowledge`, `/evals`, `/learning`, `/analytics`, and `/settings`.
 - Demo login: customer `casey@resolveai.demo`, agent `alex@resolveai.demo`.
 - Local development can run without a Gemini key; the API then uses the offline fake runtime.
-- The live demo API can be slow to wake on a free host. The UI already tells people that a first request may take up to a minute.
+- The live demo API can be slow to wake on a free host. The UI shows Connecting… while it wakes and offers Retry if the wait times out.
 
 ## Capabilities and Constraints
 

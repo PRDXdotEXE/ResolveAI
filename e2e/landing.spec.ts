@@ -27,9 +27,7 @@ test('landing page shows live API health and primary navigation', async ({ page 
   await expect(page.getByText('AI that assists. Never takes over.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Live API status' })).toBeVisible();
   await expect(page.getByText('API live').first()).toBeVisible();
-  await expect(page.getByText('Postgres')).toBeVisible();
-  await expect(page.getByText('pgvector')).toBeVisible();
-  await expect(page.getByText('enabled')).toBeVisible();
+  await expect(page.getByText('Live API status')).toBeVisible();
 
   await page.getByRole('link', { name: 'Open Customer Chat' }).click();
   await expect(page).toHaveURL(/\/chat$/);

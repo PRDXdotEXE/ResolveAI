@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Inter, JetBrains_Mono } from 'next/font/google';
+import { ApiWakeProvider } from '@/components/ApiWakeProvider';
 import { AppShell } from '@/components/AppShell';
 import { AuthProvider } from '@/components/AuthProvider';
 import './globals.css';
@@ -27,9 +28,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrains.variable}`}>
       <body className={`${inter.className} min-h-screen antialiased`}>
-        <AuthProvider>
-          <AppShell>{children}</AppShell>
-        </AuthProvider>
+        <ApiWakeProvider>
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+          </AuthProvider>
+        </ApiWakeProvider>
       </body>
     </html>
   );

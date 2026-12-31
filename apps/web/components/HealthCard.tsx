@@ -3,42 +3,18 @@
 import { useEffect, useState } from 'react';
 import type { HealthResponse } from '@resolveai/shared';
 import { api } from '@/lib/api';
+import { retryApiConnection } from '@/lib/api-connection';
 import { userFacingError } from '@/lib/errors';
 
-const WAKE_AFTER_MS = 1200;
-const HEALTH_TIMEOUT_MS = 120_000;
-const COLD_START_RETRIES = 2;
-const RETRY_BACKOFF_MS = [2000];
-
-function delay(ms: number) {
-  return new Promise<void>((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      reject(new Error('The API is taking longer than usual to respond.'));
-    }, ms);
-    promise.then(
-      (value) => {
-        window.clearTimeout(timer);
-        resolve(value);
-      },
-      (caught: unknown) => {
-        window.clearTimeout(timer);
-        reject(caught);
-      },
-    );
-  });
-}
+const WAKE_AFTER_MS = 800;
 
 function useHealthStatus() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [waking, setWaking] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,36 +29,25 @@ function useHealthStatus() {
         }, WAKE_AFTER_MS);
       }
 
-      const attempts = coldStart ? COLD_START_RETRIES : 1;
-      let lastError: unknown;
-      for (let attempt = 0; attempt < attempts; attempt += 1) {
-        try {
-          const next = await withTimeout(api.health.get(), HEALTH_TIMEOUT_MS);
-          if (!cancelled) {
-            window.clearTimeout(wakeTimer);
-            setHealth(next);
-            setError(null);
-            setWaking(false);
-            setLoading(false);
-          }
-          return;
-        } catch (caught) {
-          lastError = caught;
-          if (attempt < attempts - 1) {
-            if (!cancelled) {
-              setWaking(true);
-            }
-            await delay(RETRY_BACKOFF_MS[attempt] ?? 3200);
-          }
+      try {
+        const next = await api.health.get();
+        if (!cancelled) {
+          window.clearTimeout(wakeTimer);
+          setHealth(next);
+          setError(null);
+          setWaking(false);
+          setTimedOut(false);
+          setLoading(false);
         }
-      }
-
-      if (!cancelled) {
-        window.clearTimeout(wakeTimer);
-        setHealth(null);
-        setError(userFacingError(lastError));
-        setWaking(false);
-        setLoading(false);
+      } catch (caught) {
+        if (!cancelled) {
+          window.clearTimeout(wakeTimer);
+          setHealth(null);
+          setError(userFacingError(caught));
+          setWaking(false);
+          setTimedOut(true);
+          setLoading(false);
+        }
       }
     }
 
@@ -95,16 +60,29 @@ function useHealthStatus() {
       window.clearTimeout(wakeTimer);
       window.clearInterval(timer);
     };
-  }, []);
+  }, [attempt]);
 
-  return { health, error, loading, waking };
+  return {
+    health,
+    error,
+    loading,
+    waking,
+    timedOut,
+    retry: () => {
+      setLoading(true);
+      setTimedOut(false);
+      setError(null);
+      void retryApiConnection();
+      setAttempt((current) => current + 1);
+    },
+  };
 }
 
 export function HealthBadge({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
-  const { health, loading, waking } = useHealthStatus();
+  const { health, loading, waking, timedOut } = useHealthStatus();
   const apiUp = health?.status === 'ok';
   const marketing = tone === 'marketing';
-  const pending = loading || waking;
+  const pending = (loading || waking) && !timedOut;
 
   const palette = pending
     ? marketing
@@ -131,23 +109,20 @@ export function HealthBadge({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
               : 'bg-[var(--danger)]'
         }`}
       />
-      {waking
-        ? 'Waking API…'
-        : loading
-          ? 'Checking API'
-          : apiUp
-            ? 'API live'
-            : 'API offline'}
+      {pending
+        ? 'Connecting…'
+        : apiUp
+          ? 'API live'
+          : 'API offline'}
     </span>
   );
 }
 
 export function HealthCard({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
-  const { health, error, loading, waking } = useHealthStatus();
+  const { health, error, loading, waking, timedOut, retry } = useHealthStatus();
   const apiUp = health?.status === 'ok';
-  const dbUp = health?.db === 'up';
-  const pgvector = health?.pgvector === true;
   const marketing = tone === 'marketing';
+  const pending = (loading || waking) && !timedOut;
 
   return (
     <section
@@ -165,34 +140,31 @@ export function HealthCard({ tone = 'app' }: { tone?: 'app' | 'marketing' }) {
         </h2>
         <HealthBadge tone={tone} />
       </div>
-      {loading || waking ? (
+      {pending ? (
         <p
           className={`mt-4 text-sm ${marketing ? 'text-[var(--marketing-muted)]' : 'text-[var(--text-secondary)]'}`}
         >
-          {waking ? 'Waking API…' : 'Checking `/health`…'}
+          Connecting…
         </p>
-      ) : error ? (
-        <p className="mt-4 rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
-          {error}
-        </p>
+      ) : error || timedOut ? (
+        <div className="mt-4 space-y-3">
+          <p className="rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-sm text-[#991B1B]">
+            {error ?? 'The API did not respond in time. Retry to connect again.'}
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="inline-flex h-11 items-center rounded-md bg-[var(--primary-fill)] px-4 text-sm font-semibold text-white hover:bg-[var(--primary-hover)]"
+          >
+            Retry
+          </button>
+        </div>
       ) : (
-        <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+        <dl className="mt-4 grid gap-3 sm:grid-cols-1">
           <StatusTile
             label="API"
             ok={apiUp}
             detail={health?.status ?? 'unknown'}
-            tone={tone}
-          />
-          <StatusTile
-            label="Postgres"
-            ok={dbUp}
-            detail={health?.db ?? 'unknown'}
-            tone={tone}
-          />
-          <StatusTile
-            label="pgvector"
-            ok={pgvector}
-            detail={pgvector ? 'enabled' : 'missing'}
             tone={tone}
           />
         </dl>

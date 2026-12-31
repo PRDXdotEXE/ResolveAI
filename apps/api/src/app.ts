@@ -47,8 +47,9 @@ export function createApp(
       origin: readWebOrigins(),
     }),
   );
+  // Liveness must stay ahead of JSON parsing, auth, and route rate limits.
+  app.use(createHealthRouter());
   app.use(express.json({ limit: '1mb' }));
-  app.use(createHealthRouter(db));
   app.use('/api/auth', createAuthRouter(db, limiters.auth));
   app.use('/api/conversations', createConversationsRouter(db, getIo, limiters.message));
   app.use('/api/kb', createKbRouter(db, runtime));
