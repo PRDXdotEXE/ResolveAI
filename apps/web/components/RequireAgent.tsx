@@ -15,7 +15,7 @@ export function RequireAgent({
   subtitle: string;
   children: (token: string) => ReactNode;
 }) {
-  const { user, token, loading, loginDemo } = useAuth();
+  const { user, token, loading, loginDemo, switchingDemo } = useAuth();
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,6 +35,14 @@ export function RequireAgent({
     return (
       <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--text-secondary)]">
         Checking your session…
+      </main>
+    );
+  }
+
+  if (switchingDemo) {
+    return (
+      <main className="grid min-h-[50vh] place-items-center text-sm text-[var(--text-secondary)]">
+        Switching…
       </main>
     );
   }

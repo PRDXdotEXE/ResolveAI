@@ -7,12 +7,13 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { isAgentRole } from '@/lib/thread-state';
 import { AppSidebar } from './AppSidebar';
 import { useAuth } from './AuthProvider';
+import { DemoRoleSwitch } from './DemoRoleSwitch';
 import { Logo } from './Logo';
 import { RoleBadge } from './StatusBadge';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, switchingDemo, switchFromRole } = useAuth();
   const [navPath, setNavPath] = useState<string | null>(null);
   const navOpen = navPath === pathname;
 
@@ -42,7 +43,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const agent = isAgentRole(user?.role);
+  const displayRole = switchingDemo ? (switchFromRole ?? user?.role) : user?.role;
+  const agent = isAgentRole(displayRole);
   const fullBleed = pathname === '/inbox' || pathname === '/chat';
 
   return (
@@ -90,6 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {user.name}
                 </span>
                 <RoleBadge role={user.role} />
+                <DemoRoleSwitch variant="header" />
                 {agent ? null : (
                   <button
                     type="button"
@@ -111,6 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div
+          key={user?.id ?? 'signed-out'}
           className={
             fullBleed
               ? 'flex min-h-0 flex-1 flex-col overflow-hidden'

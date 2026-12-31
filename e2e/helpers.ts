@@ -18,14 +18,14 @@ export async function resetMockApi(request: APIRequestContext): Promise<void> {
 export async function loginAsDemoCustomer(page: Page): Promise<void> {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Sign in as Demo Customer' }).click();
-  await expect(page).toHaveURL(/\/chat$/);
+  await expect(page).toHaveURL(/\/chat(?:\?|$)/);
   await expect(page.getByRole('heading', { name: 'Your conversations' })).toBeVisible();
 }
 
 export async function loginAsDemoAgent(page: Page): Promise<void> {
   await page.goto('/login');
   await page.getByRole('button', { name: 'Sign in as Demo Agent' }).click();
-  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(page).toHaveURL(/\/inbox(?:\?|$)/);
   await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
 }
 

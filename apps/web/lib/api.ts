@@ -72,6 +72,7 @@ import {
 } from '@resolveai/shared';
 import {
   API_REQUEST_TIMEOUT_MS,
+  markApiConnected,
   noteApiUnreachable,
   waitForApiConnection,
 } from './api-connection';
@@ -150,6 +151,12 @@ async function requestOnce<T>(
         'The API returned a response that could not be read.',
       );
     }
+  }
+
+  // Any application response means the instance is awake, including 4xx.
+  // Gateway failures can still be a sleeping free-tier host.
+  if (!isTransientStatus(response.status)) {
+    markApiConnected();
   }
 
   const allowed = options.allowStatuses ?? [];

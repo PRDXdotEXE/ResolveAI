@@ -109,6 +109,7 @@ export async function ensureApiConnection(
   if (state === 'connected') {
     const ok = await probeHealth(Math.min(timeoutMs, 8_000));
     if (ok) {
+      markApiConnected();
       return true;
     }
     noteApiUnreachable();

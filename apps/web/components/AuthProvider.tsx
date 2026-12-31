@@ -32,6 +32,10 @@ type AuthContextValue = {
   loginDemo: (input: DemoLoginRequest) => Promise<PublicUser>;
   register: (input: RegisterRequest) => Promise<PublicUser>;
   logout: () => void;
+  switchingDemo: boolean;
+  switchFromRole: PublicUser['role'] | null;
+  beginDemoSwitch: () => void;
+  endDemoSwitch: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -40,6 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [switchingDemo, setSwitchingDemo] = useState(false);
+  const [switchFromRole, setSwitchFromRole] = useState<PublicUser['role'] | null>(
+    null,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -118,11 +126,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearStoredToken();
     setToken(null);
     setUser(null);
+    setSwitchingDemo(false);
+    setSwitchFromRole(null);
+  }, []);
+
+  const beginDemoSwitch = useCallback(() => {
+    setSwitchFromRole(user?.role ?? null);
+    setSwitchingDemo(true);
+  }, [user?.role]);
+
+  const endDemoSwitch = useCallback(() => {
+    setSwitchingDemo(false);
+    setSwitchFromRole(null);
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, login, loginDemo, register, logout }),
-    [user, token, loading, login, loginDemo, register, logout],
+    () => ({
+      user,
+      token,
+      loading,
+      login,
+      loginDemo,
+      register,
+      logout,
+      switchingDemo,
+      switchFromRole,
+      beginDemoSwitch,
+      endDemoSwitch,
+    }),
+    [
+      user,
+      token,
+      loading,
+      login,
+      loginDemo,
+      register,
+      logout,
+      switchingDemo,
+      switchFromRole,
+      beginDemoSwitch,
+      endDemoSwitch,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
