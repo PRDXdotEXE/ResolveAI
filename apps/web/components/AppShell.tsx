@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navOpen = navPath === pathname;
 
   useEffect(() => {
-    const themeColor = pathname === '/' ? '#0B0F1A' : '#F8FAFC';
+    const themeColor = '#F6F5F2';
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -34,10 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (pathname === '/') {
     return (
-      <div
-        data-surface="dark-landing"
-        className="marketing-glow min-h-screen text-[var(--marketing-text)]"
-      >
+      <div data-surface="landing" className="min-h-screen bg-[var(--app-bg)] text-[var(--text)]">
         {children}
       </div>
     );
@@ -60,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <header
-          className={`flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-white px-3 ${
+          className={`flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--border)] bg-white px-3 py-2 ${
             agent ? 'lg:hidden' : ''
           }`}
         >
@@ -91,13 +88,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="hidden max-w-40 truncate text-sm font-medium sm:inline">
                   {user.name}
                 </span>
-                <RoleBadge role={user.role} />
+                <span className="hidden sm:inline">
+                  <RoleBadge role={user.role} />
+                </span>
                 <DemoRoleSwitch variant="header" />
                 {agent ? null : (
                   <button
                     type="button"
                     onClick={logout}
-                    className="h-9 rounded-md border border-[var(--border)] bg-white px-3 text-sm font-medium"
+                    className="h-9 shrink-0 whitespace-nowrap rounded-md border border-[var(--border)] bg-white px-3 text-sm font-medium"
                   >
                     Sign out
                   </button>

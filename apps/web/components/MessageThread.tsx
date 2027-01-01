@@ -56,7 +56,7 @@ export function MessageThread({
                 {stripCitationIds(message.body)}
               </p>
               <p
-                className={`mt-1 flex items-center justify-end gap-1 text-[11px] ${
+                className={`mt-1 flex items-center justify-end gap-1 text-xs ${
                   mine ? 'text-white/80' : 'text-[var(--text-secondary)]'
                 }`}
               >

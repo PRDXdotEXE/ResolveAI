@@ -153,17 +153,16 @@ function SourcesTab({
   if (!draft) {
     return (
       <EmptyCopy>
-        Generate a draft to see the knowledge-base passages it used. Sources appear only
-        after retrieval.
+        Generate a draft to see which knowledge-base passages it used.
       </EmptyCopy>
     );
   }
 
   return (
     <div className="space-y-3">
-      <GroundingBadge draft={draft} groundedLabel="Grounded Answer" />
+      <GroundingBadge draft={draft} />
       {draft.citations.length === 0 ? (
-        <EmptyCopy>This draft has no citations.</EmptyCopy>
+        <EmptyCopy>This draft did not cite a knowledge-base document.</EmptyCopy>
       ) : (
         <ul className="space-y-2">
           {draft.citations.map((citation) => (
@@ -179,8 +178,8 @@ function SourcesTab({
                 <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
                   {previewText(citation.excerpt, 180)}
                 </p>
-                <p className="mt-2 font-mono text-[10px] text-[var(--text-muted)]">
-                  {citation.chunkId}
+                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                  Passage used in the draft
                 </p>
               </button>
             </li>
@@ -204,10 +203,13 @@ function EvaluationTab({ draft }: { draft: AiDraft | null }) {
   const percent = confidencePercent(draft.confidence);
   const rows = [
     { label: 'Confidence', value: percent === null ? '—' : `${percent}%` },
-    { label: 'Groundedness', value: draft.grounded ? 'Grounded' : 'Ungrounded' },
     {
-      label: 'Citation coverage',
-      value: `${draft.citations.length} citation${draft.citations.length === 1 ? '' : 's'}`,
+      label: 'Based on docs',
+      value: draft.grounded ? 'Yes' : 'No',
+    },
+    {
+      label: 'Sources cited',
+      value: `${draft.citations.length}`,
     },
     { label: 'Latency', value: formatLatency(draft.latencyMs) },
     {
@@ -233,7 +235,7 @@ function EvaluationTab({ draft }: { draft: AiDraft | null }) {
             key={row.label}
             className="rounded-xl border border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-2"
           >
-            <dt className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)] uppercase">
+            <dt className="text-xs font-medium text-[var(--text-secondary)]">
               {row.label}
             </dt>
             <dd className="mt-1 font-mono text-sm font-semibold">{row.value}</dd>
@@ -242,7 +244,7 @@ function EvaluationTab({ draft }: { draft: AiDraft | null }) {
       </dl>
       {draft.learnedFrom && draft.learnedFrom.length > 0 ? (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-2">
-          <p className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)] uppercase">
+          <p className="text-xs font-medium text-[var(--text-secondary)]">
             Learned from {draft.learnedFrom.length} past{' '}
             {draft.learnedFrom.length === 1 ? 'reply' : 'replies'}
           </p>
@@ -299,7 +301,7 @@ function CustomerTab({
         <Fact label="Updated" value={formatDateTime(conversation.updatedAt)} />
       </dl>
       <div>
-        <h3 className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+        <h3 className="text-xs font-semibold text-[var(--text-secondary)]">
           Thread history
         </h3>
         {messages.length === 0 ? (
@@ -311,7 +313,7 @@ function CustomerTab({
                 key={message.id}
                 className="rounded-lg border border-[var(--border)] px-3 py-2"
               >
-                <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                <p className="font-mono text-xs text-[var(--text-muted)]">
                   {formatDateTime(message.createdAt)}
                 </p>
                 <p className="mt-1 text-xs leading-5 text-[var(--text)]">

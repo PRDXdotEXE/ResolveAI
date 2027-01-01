@@ -11,7 +11,7 @@ test('agent can view golden cases, manage a custom case, and inspect a run', asy
   await loginAsDemoAgent(page);
   await page.getByRole('link', { name: 'Evaluations' }).click();
   await expect(page).toHaveURL(/\/evals$/);
-  await expect(page.getByRole('heading', { name: 'Evals' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Evaluations' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Learning replay' })).toBeVisible();
   await expect(page.getByText('Offline demo run')).toBeVisible();
   await expect(

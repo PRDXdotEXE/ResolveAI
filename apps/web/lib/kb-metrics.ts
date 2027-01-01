@@ -46,7 +46,7 @@ export function documentKind(
     return 'upload';
   }
   if (source === 'SEED') {
-    return 'seed';
+    return 'Sample';
   }
   if (source === 'URL') {
     return 'url';

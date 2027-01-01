@@ -13,7 +13,7 @@ import {
 import type { ReplayRunDetail } from '@resolveai/shared';
 
 const tooltipStyle = {
-  border: '1px solid #E2E8F0',
+  border: '1px solid #e3e1da',
   borderRadius: 8,
   fontSize: 12,
 };
@@ -40,13 +40,13 @@ export function ReplayComparisonChart({ run }: { run: ReplayRunDetail }) {
       <div className="mt-3 h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data}>
-            <CartesianGrid stroke="#E2E8F0" vertical={false} />
-            <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#334155' }} />
-            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: '#334155' }} />
+            <CartesianGrid stroke="#e3e1da" vertical={false} />
+            <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#4f4c46' }} />
+            <YAxis domain={[0, 1]} tick={{ fontSize: 12, fill: '#4f4c46' }} />
             <Tooltip contentStyle={tooltipStyle} />
             <Legend />
-            <Bar dataKey="baseline" name="Baseline" fill="#4338CA" />
-            <Bar dataKey="learning" name="Learning" fill="#047857" />
+            <Bar dataKey="baseline" name="Baseline" fill="#1d4e89" />
+            <Bar dataKey="learning" name="Learning" fill="#1f7a4d" />
           </BarChart>
         </ResponsiveContainer>
       </div>

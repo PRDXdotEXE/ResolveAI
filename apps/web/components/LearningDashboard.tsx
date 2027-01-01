@@ -138,8 +138,8 @@ export function LearningDashboard({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Learning</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-            These figures come from drafts that agents approved, edited, or rejected.
-            They show what people change most often.
+            What agents change after they review a draft. Approved replies can later
+            guide writing style. Facts still come from the knowledge base.
           </p>
         </div>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Time range">
@@ -184,7 +184,7 @@ export function LearningDashboard({
                 key={kpi.label}
                 className="rounded-2xl border border-[var(--border)] bg-white p-4 shadow-[var(--shadow-sm)]"
               >
-                <p className="text-xs font-semibold tracking-[0.08em] text-[var(--text-secondary)] uppercase">
+                <p className="text-xs font-semibold text-[var(--text-secondary)]">
                   {kpi.label}
                 </p>
                 <p className="mt-2 text-2xl font-semibold text-[var(--text)]">{kpi.value}</p>
@@ -275,11 +275,11 @@ export function LearningDashboard({
                     className="rounded-xl border border-[var(--border)] p-3"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text)]">
-                        {example.outcome}
+                      <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--text)]">
+                        {outcomeLabel(example.outcome)}
                       </span>
-                      <span className="rounded-full bg-[var(--primary-light)] px-2 py-0.5 text-[11px] font-semibold text-[var(--primary-hover)]">
-                        {example.category}
+                      <span className="rounded-full bg-[var(--primary-light)] px-2 py-0.5 text-xs font-semibold text-[var(--primary-hover)]">
+                        {categoryLabel(example.category)}
                       </span>
                       {role === 'ADMIN' ? (
                         <button
@@ -452,4 +452,23 @@ function InsightList({
 
 function formatPercent(value: number): string {
   return `${Math.round(value * 100)}%`;
+}
+
+function outcomeLabel(outcome: ReplyExampleOutcome): string {
+  if (outcome === 'APPROVED') return 'Approved';
+  if (outcome === 'EDITED') return 'Edited';
+  return 'Rejected';
+}
+
+function categoryLabel(category: ReplyExampleCategory): string {
+  const labels: Record<ReplyExampleCategory, string> = {
+    TONE: 'Tone',
+    WRONG_FACT: 'Wrong fact',
+    MISSING_INFO: 'Missing info',
+    TOO_LONG: 'Too long',
+    POLICY: 'Policy',
+    FORMATTING: 'Formatting',
+    NONE: 'None',
+  };
+  return labels[category];
 }

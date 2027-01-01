@@ -46,10 +46,9 @@ The product is not an autonomous chatbot. Retrieval stays tied to the team's own
 ## Brand Commitments
 
 - Product name: ResolveAI.
-- Tagline in the current UI: "Smarter Support. Always in Control."
-- Named visual system in the current sign-in panel: Midnight Intelligence.
-- The landing page is midnight; the working product is a bright inbox. Current product copy calls that contrast intentional.
-- Voice is plain and operational: a person stays in control, citations matter, and the model does not send on its own.
+- Product line in the current UI: "AI drafts the reply. A person sends it."
+- Named visual system: Clear Review. Landing, sign-in, and the working product share one light room.
+- Voice is plain and operational: a person stays in control, sources matter, and the model does not send on its own.
 
 ## Evidence on Hand
 

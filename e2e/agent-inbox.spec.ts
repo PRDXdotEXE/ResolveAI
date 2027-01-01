@@ -49,11 +49,11 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
   }
 
   await page.getByRole('button', { name: 'Generate AI Draft' }).click();
-  await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting for review', { exact: true })).toBeVisible();
   await expect(page.getByText(/% confidence/)).toBeVisible();
-  await expect(page.getByText(/cited KB sources/)).toBeVisible();
+  await expect(page.getByText(/from your knowledge base/)).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Approve', exact: true }),
+    page.getByRole('button', { name: 'Approve and send', exact: true }),
   ).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Reject', exact: true })).toBeEnabled();
@@ -66,12 +66,12 @@ test('demo agent can filter, inspect, review a draft, and reply', async ({ page 
     await expect(page.getByText(/\[1\]/).first()).toBeVisible();
   }
 
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve and send', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toHaveCount(0);
-  await expect(page.getByText('PENDING', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(
-    0,
-  );
+  await expect(page.getByText('Waiting for review', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Approve and send', exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByPlaceholder('Write a manual reply…')).toHaveValue('');
 
   const reply = uniqueLabel('E2E agent reply');
@@ -91,7 +91,7 @@ test('edit loads the draft into the composer and send records an edited reply', 
     .getByRole('button', { name: /Billing question about last invoice/ })
     .click();
   await page.getByRole('button', { name: 'Generate AI Draft' }).click();
-  await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting for review', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const composer = page.getByPlaceholder('Write a manual reply…');
@@ -117,7 +117,7 @@ test('a new customer message brings the draft area back', async ({
     .getByRole('button', { name: /Billing question about last invoice/ })
     .click();
   await page.getByRole('button', { name: 'Generate AI Draft' }).click();
-  await expect(page.getByText('PENDING', { exact: true })).toBeVisible();
+  await expect(page.getByText('Waiting for review', { exact: true })).toBeVisible();
 
   const login = await request.post(`${MOCK_API_URL}/api/auth/demo`, {
     data: { role: 'CUSTOMER' },
@@ -137,8 +137,8 @@ test('a new customer message brings the draft area back', async ({
   expect(sent.ok()).toBeTruthy();
 
   await expect(page.getByRole('button', { name: 'Generate AI Draft' })).toBeVisible();
-  await expect(page.getByText('PENDING', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Waiting for review', { exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Approve', exact: true }),
+    page.getByRole('button', { name: 'Approve and send', exact: true }),
   ).toHaveCount(0);
 });

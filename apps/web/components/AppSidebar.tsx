@@ -6,7 +6,6 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
-  FileText,
   Inbox,
   LogOut,
   MessagesSquare,
@@ -31,6 +30,7 @@ type CountKey = 'inbox' | 'assigned' | 'unassigned' | 'all';
 type NavItem = {
   href: string;
   label: string;
+  hint?: string;
   icon: LucideIcon;
   countKey?: CountKey;
   queue: string | null;
@@ -40,7 +40,7 @@ const workspace: NavItem[] = [
   { href: '/inbox', label: 'Inbox', icon: Inbox, countKey: 'inbox', queue: null },
   {
     href: '/inbox?queue=assigned',
-    label: 'Assigned to Me',
+    label: 'Assigned to me',
     icon: UserRound,
     countKey: 'assigned',
     queue: 'assigned',
@@ -54,7 +54,7 @@ const workspace: NavItem[] = [
   },
   {
     href: '/inbox?queue=all',
-    label: 'All Conversations',
+    label: 'All conversations',
     icon: MessagesSquare,
     countKey: 'all',
     queue: 'all',
@@ -62,18 +62,34 @@ const workspace: NavItem[] = [
 ];
 
 const knowledge: NavItem[] = [
-  { href: '/knowledge', label: 'Knowledge Base', icon: BookOpen, queue: null },
-  { href: '/knowledge#documents', label: 'Documents', icon: FileText, queue: null },
+  {
+    href: '/knowledge',
+    label: 'Knowledge base',
+    hint: 'Docs drafts may cite',
+    icon: BookOpen,
+    queue: null,
+  },
 ];
 
-const intelligence: NavItem[] = [
-  { href: '/evals', label: 'Evaluations', icon: Sparkles, queue: null },
+const quality: NavItem[] = [
+  {
+    href: '/evals',
+    label: 'Evaluations',
+    hint: 'Score draft quality',
+    icon: Sparkles,
+    queue: null,
+  },
   { href: '/analytics', label: 'Analytics', icon: BarChart3, queue: null },
-  { href: '/learning', label: 'Learning', icon: GraduationCap, queue: null },
+  {
+    href: '/learning',
+    label: 'Learning',
+    hint: 'What agents change',
+    icon: GraduationCap,
+    queue: null,
+  },
 ];
 
 const management: NavItem[] = [
-  { href: '/settings#team', label: 'Team', icon: Users, queue: null },
   { href: '/settings', label: 'Settings', icon: Settings, queue: null },
 ];
 
@@ -81,15 +97,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user, token, logout } = useAuth();
-  const [hash, setHash] = useState('');
   const [counts, setCounts] = useState<Record<CountKey, string> | null>(null);
-
-  useEffect(() => {
-    const sync = () => setHash(window.location.hash);
-    sync();
-    window.addEventListener('hashchange', sync);
-    return () => window.removeEventListener('hashchange', sync);
-  }, [pathname]);
 
   useEffect(() => {
     if (!token || !user) {
@@ -132,15 +140,6 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
     if (url.pathname === '/inbox') {
       return (queue ?? null) === item.queue;
     }
-    if (url.hash) {
-      return hash === url.hash;
-    }
-    if (url.pathname === '/knowledge') {
-      return hash !== '#documents';
-    }
-    if (url.pathname === '/settings') {
-      return hash !== '#team';
-    }
     return true;
   }
 
@@ -149,7 +148,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
       {open ? (
         <button
           type="button"
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-stone-900/40 lg:hidden"
           aria-label="Close navigation"
           onClick={onClose}
         />
@@ -173,29 +172,19 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
           </button>
         </div>
         <nav
-          className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4"
+          className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 pb-4"
           aria-label="Workspace"
         >
+          <NavGroup label="Inbox" items={workspace} active={active} counts={counts} />
           <NavGroup
-            label="Workspace"
-            items={workspace}
-            active={active}
-            counts={counts}
-          />
-          <NavGroup
-            label="Knowledge"
+            label="Sources"
             items={knowledge}
             active={active}
             counts={counts}
           />
+          <NavGroup label="Quality" items={quality} active={active} counts={counts} />
           <NavGroup
-            label="Intelligence"
-            items={intelligence}
-            active={active}
-            counts={counts}
-          />
-          <NavGroup
-            label="Management"
+            label="Account"
             items={management}
             active={active}
             counts={counts}
@@ -203,7 +192,7 @@ export function AppSidebar({ open, onClose }: { open: boolean; onClose: () => vo
         </nav>
         {user ? (
           <div className="border-t border-[var(--border)] p-3">
-            <div className="flex items-center gap-2.5 rounded-xl px-1 py-1">
+            <div className="flex items-center gap-2.5 px-1 py-1">
               <Avatar label={user.name} size={36} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{user.name}</p>
@@ -241,9 +230,7 @@ function NavGroup({
 }) {
   return (
     <div>
-      <p className="px-2 text-[11px] font-semibold tracking-[0.14em] text-[var(--text-muted)] uppercase">
-        {label}
-      </p>
+      <p className="px-2 text-xs font-semibold text-[var(--text-secondary)]">{label}</p>
       <ul className="mt-1.5 space-y-0.5">
         {items.map((item) => {
           const Icon = item.icon;
@@ -254,21 +241,28 @@ function NavGroup({
               <Link
                 href={item.href}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex h-9 items-center gap-2.5 rounded-md px-2 text-sm font-medium ${
+                className={`flex min-h-9 items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium ${
                   isActive
                     ? 'bg-[var(--primary-light)] text-[var(--primary-hover)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text)]'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${isActive ? 'text-[var(--primary-hover)]' : ''}`}
+                  className={`h-4 w-4 shrink-0 ${isActive ? 'text-[var(--primary-hover)]' : ''}`}
                   strokeWidth={2}
                   aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{item.label}</span>
+                  {item.hint ? (
+                    <span className="block truncate text-xs font-normal text-[var(--text-secondary)]">
+                      {item.hint}
+                    </span>
+                  ) : null}
+                </span>
                 {count ? (
                   <span
-                    className={`rounded-full px-1.5 text-[11px] font-semibold ${
+                    className={`rounded-full px-1.5 text-xs font-semibold ${
                       isActive
                         ? 'bg-white text-[var(--primary-hover)]'
                         : 'bg-[var(--surface-secondary)] text-[var(--text-secondary)]'

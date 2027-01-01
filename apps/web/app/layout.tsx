@@ -19,7 +19,7 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'ResolveAI — Smarter Support. Always in Control.',
+  title: 'ResolveAI — AI drafts the reply. A person sends it.',
   description:
     'ResolveAI drafts customer replies from your knowledge base. A person approves, edits, or rejects every response before it is sent.',
 };

@@ -42,7 +42,7 @@ describe('knowledge metrics', () => {
   });
 
   it('labels file kind from the source type', () => {
-    expect(documentKind(documents[0]!)).toBe('seed');
+    expect(documentKind(documents[0]!)).toBe('Sample');
     expect(documentKind(documents[1]!)).toBe('md');
   });
 });
