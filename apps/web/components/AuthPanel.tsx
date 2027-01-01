@@ -12,8 +12,8 @@ import { useAuth } from './AuthProvider';
 type AuthTab = 'signin' | 'register';
 
 export function AuthPanel({
-  title = 'Sign in to ResolveAI',
-  subtitle = 'Use a demo account to try customer chat or the agent inbox in seconds.',
+  title = 'Try the demo',
+  subtitle = 'Pick a role. No password needed. Reviewers usually start as the agent.',
   initialTab = 'signin',
 }: {
   title?: string;
@@ -70,7 +70,7 @@ export function AuthPanel({
   return (
     <section className="w-full">
       <div className="space-y-2">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
+        <h1 className="text-3xl leading-tight font-semibold tracking-tight">
           {title}
         </h1>
         <p className="text-sm leading-6 text-[var(--text-secondary)]">{subtitle}</p>
@@ -89,31 +89,31 @@ export function AuthPanel({
         </div>
       ) : null}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <div>
-          <button
-            type="button"
-            onClick={() => void signInDemo('customer')}
-            disabled={pending !== null}
-            className="h-11 w-full rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending === 'customer' ? 'Signing in…' : 'Sign in as Demo Customer'}
-          </button>
-          <p className="mt-1.5 text-center text-[11px] text-[var(--text-secondary)]">
-            {DEMO_CUSTOMER.name}
-          </p>
-        </div>
+      <div className="mt-6 grid gap-3">
         <div>
           <button
             type="button"
             onClick={() => void signInDemo('agent')}
             disabled={pending !== null}
-            className="h-11 w-full rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 w-full rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending === 'agent' ? 'Signing in…' : 'Sign in as Demo Agent'}
           </button>
-          <p className="mt-1.5 text-center text-[11px] text-[var(--text-secondary)]">
-            {DEMO_AGENT.name}
+          <p className="mt-1.5 text-center text-xs text-[var(--text-secondary)]">
+            {DEMO_AGENT.name} · review and approve drafts
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={() => void signInDemo('customer')}
+            disabled={pending !== null}
+            className="h-11 w-full rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold hover:border-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pending === 'customer' ? 'Signing in…' : 'Sign in as Demo Customer'}
+          </button>
+          <p className="mt-1.5 text-center text-xs text-[var(--text-secondary)]">
+            {DEMO_CUSTOMER.name} · write as a customer
           </p>
         </div>
       </div>
@@ -209,7 +209,7 @@ export function AuthPanel({
         <button
           type="submit"
           disabled={pending !== null}
-          className="h-11 w-full rounded-md bg-[var(--text)] px-3 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:cursor-not-allowed disabled:opacity-60"
+          className="h-11 w-full rounded-md border border-[var(--border)] bg-white px-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending === 'form'
             ? tab === 'register'

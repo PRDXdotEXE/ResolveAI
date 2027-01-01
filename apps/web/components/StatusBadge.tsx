@@ -17,24 +17,32 @@ const conversationStyles: Record<ConversationStatus, string> = {
 };
 
 const draftStyles: Record<AiDraftStatus, string> = {
-  PENDING: 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]',
-  STALE: 'bg-[#FFF7ED] text-[#C2410C] ring-[#FDBA74]',
-  APPROVED: 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]',
-  EDITED: 'bg-[var(--info-bg)] text-[#0369A1] ring-[#BAE6FD]',
-  REJECTED: 'bg-[var(--danger-bg)] text-[#B91C1C] ring-[#FECACA]',
+  PENDING: 'bg-[var(--warning-bg)] text-[#7a5200] ring-[#ead9a8]',
+  STALE: 'bg-[#fff4ea] text-[#9a3412] ring-[#f0c7a0]',
+  APPROVED: 'bg-[var(--success-bg)] text-[#1f7a4d] ring-[#b7dcc6]',
+  EDITED: 'bg-[var(--info-bg)] text-[#1d4e89] ring-[#c5d4e6]',
+  REJECTED: 'bg-[var(--danger-bg)] text-[#b42318] ring-[#f0c2be]',
 };
 
 const roleStyles: Record<UserRole, string> = {
-  CUSTOMER: 'bg-[var(--info-bg)] text-[#0369A1] ring-[#BAE6FD]',
+  CUSTOMER: 'bg-[var(--surface-secondary)] text-[var(--text-secondary)] ring-[var(--border)]',
   AGENT:
     'bg-[var(--primary-light)] text-[var(--primary-hover)] ring-[var(--ai-border)]',
-  ADMIN: 'bg-[var(--primary-subtle)] text-[#6D28D9] ring-[#DDD6FE]',
+  ADMIN: 'bg-[var(--primary-light)] text-[var(--primary-hover)] ring-[var(--ai-border)]',
+};
+
+const draftLabels: Record<AiDraftStatus, string> = {
+  PENDING: 'Waiting for review',
+  STALE: 'Out of date',
+  APPROVED: 'Approved',
+  EDITED: 'Edited and sent',
+  REJECTED: 'Rejected',
 };
 
 function Badge({ className, children }: { className: string; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${className}`}
     >
       {children}
     </span>
@@ -65,11 +73,12 @@ export function DraftStatusBadge({ status }: { status: AiDraftStatus }) {
   return (
     <Badge className={draftStyles[status]}>
       <Icon className="h-3 w-3" strokeWidth={2.25} aria-hidden />
-      {status}
+      {draftLabels[status]}
     </Badge>
   );
 }
 
 export function RoleBadge({ role }: { role: UserRole }) {
-  return <Badge className={roleStyles[role]}>{role}</Badge>;
+  const label = role === 'CUSTOMER' ? 'Customer' : role === 'ADMIN' ? 'Admin' : 'Agent';
+  return <Badge className={roleStyles[role]}>{label}</Badge>;
 }

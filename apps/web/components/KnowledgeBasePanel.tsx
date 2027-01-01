@@ -150,10 +150,10 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Knowledge Base</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Knowledge base</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-            Documents here are what drafts are allowed to cite. Uploads are read in the
-            browser and sent as text to the existing knowledge-base API.
+            These are the only documents drafts may cite. Add a policy, then check that
+            it is ready to search.
           </p>
         </div>
         <button
@@ -191,8 +191,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
         <FileUp className="h-5 w-5 text-[var(--primary)]" strokeWidth={2} aria-hidden />
         <span className="mt-2 text-sm font-semibold">Drop a text file, or browse</span>
         <span className="mt-1 text-xs text-[var(--text-secondary)]">
-          .txt, .md, .csv, and .json. The file is read locally, then saved with the
-          document API.
+          .txt, .md, .csv, and .json. Or type a document below.
         </span>
         <input
           type="file"
@@ -284,7 +283,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
                     {previewText(document.content, 120)}
                   </p>
                 </div>
-                <p className="text-xs font-medium text-[var(--text-secondary)] uppercase">
+                <p className="text-xs font-medium text-[var(--text-secondary)]">
                   {documentKind(document)}
                 </p>
                 <p className="text-sm">
@@ -331,8 +330,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
               Paste a document
             </h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Same save path as the form on this page. Text is stored through the
-              knowledge-base API.
+              Paste the policy text. Drafts can cite it after it is saved.
             </p>
             <input
               value={title}
@@ -389,7 +387,7 @@ export function KnowledgeBasePanel({ token }: { token: string }) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <article className="rounded-xl border border-[var(--border)] bg-white p-4 shadow-[var(--shadow-sm)]">
-      <p className="text-[11px] font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+      <p className="text-xs font-semibold text-[var(--text-secondary)]">
         {label}
       </p>
       <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
@@ -400,7 +398,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 function IndexBadge({ indexed }: { indexed: boolean }) {
   return (
     <span
-      className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${
+      className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${
         indexed
           ? 'bg-[var(--success-bg)] text-[#047857] ring-[#A7F3D0]'
           : 'bg-[var(--warning-bg)] text-[#B45309] ring-[#FDE68A]'

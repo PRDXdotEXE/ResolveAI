@@ -156,7 +156,7 @@ describe('EvalDashboard', () => {
   it('renders KPI cards, run history, and golden cases', async () => {
     render(<EvalDashboard token="jwt-token" />);
 
-    expect(await screen.findByRole('heading', { name: 'Evals' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Evaluations' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Run Evaluations' })).toBeTruthy();
     expect(await screen.findByText('Pass Rate')).toBeTruthy();
     expect(screen.getByText('Retrieval Recall')).toBeTruthy();

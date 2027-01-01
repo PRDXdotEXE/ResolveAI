@@ -1,0 +1,494 @@
+/* ResolveAI landing bento. Structure follows stageshow/examples/bento. */
+.resolve-bento {
+  --pad: 28px;
+  --gap: 14px;
+  --tile: #ffffff;
+  --ink: #1c1b19;
+  --ink-2: #4f4c46;
+  --accent: #1d4e89;
+  container-type: inline-size;
+  box-sizing: border-box;
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.resolve-bento .rb-grid {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 410px 300px 320px 320px 320px;
+  grid-template-areas: 'hero' 'stat' 'docs' 'review' 'sources';
+}
+
+@container (min-width: 600px) {
+  .resolve-bento .rb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 380px 320px 320px;
+    grid-template-areas: 'hero hero' 'stat docs' 'review sources';
+  }
+}
+
+@container (min-width: 900px) {
+  .resolve-bento .rb-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 380px 320px;
+    grid-template-areas: 'hero hero stat' 'docs review sources';
+  }
+}
+
+@container (max-width: 599px) {
+  .resolve-bento .rb-grid {
+    --pad: 24px;
+  }
+}
+
+.resolve-bento .rb-tile {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e3e1da;
+  border-radius: 22px;
+  background: var(--tile);
+}
+
+.resolve-bento .rb-tile--hero { grid-area: hero; }
+.resolve-bento .rb-tile--stat { grid-area: stat; }
+.resolve-bento .rb-tile--docs { grid-area: docs; }
+.resolve-bento .rb-tile--review { grid-area: review; }
+.resolve-bento .rb-tile--sources { grid-area: sources; }
+
+.resolve-bento .rb-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 380px;
+  margin: 0;
+  padding: 24px var(--pad) 0;
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.012em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.resolve-bento .rb-copy b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-tile--hero .rb-copy {
+  max-width: 460px;
+}
+
+.resolve-bento .rb-picture {
+  position: absolute;
+  bottom: 0;
+}
+
+.resolve-bento .rb-picture--hero,
+.resolve-bento .rb-picture--aligned {
+  left: 0;
+  width: 100%;
+}
+
+.resolve-bento .rb-picture--small {
+  left: 50%;
+  width: 360px;
+  margin-left: -180px;
+}
+
+.resolve-bento .rb-stage .ss-stage {
+  overflow: hidden;
+  background: transparent;
+}
+
+/* ---- Inbox (hero) ---- */
+
+.resolve-bento .rb-window {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  width: max(780px, calc(100% + var(--pad)));
+  height: 380px;
+  --ss-canvas: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 10px 30px -10px rgba(28, 27, 25, 0.16), 0 2px 6px rgba(28, 27, 25, 0.04);
+}
+
+.resolve-bento .rb-window--compact {
+  top: 24px;
+  left: 24px;
+  width: calc(100% + 24px);
+  height: 340px;
+}
+
+.resolve-bento .rb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+}
+
+.resolve-bento .rb-nav {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+
+.resolve-bento .rb-nav[data-active] {
+  background: rgba(29, 78, 137, 0.08);
+}
+
+.resolve-bento .rb-threads {
+  padding: 8px 20px 0;
+}
+
+.resolve-bento .rb-window--compact .rb-threads {
+  width: calc(100% - 54px);
+  padding: 6px 18px 0;
+}
+
+.resolve-bento .rb-thread {
+  display: grid;
+  grid-template-columns: 28px minmax(120px, 180px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 12px;
+  margin: 0 -12px;
+  border-radius: 12px;
+}
+
+.resolve-bento .rb-thread + .rb-thread {
+  box-shadow: inset 0 1px 0 rgba(28, 27, 25, 0.06);
+}
+
+.resolve-bento .rb-thread[data-real] {
+  background: #f3f6fa;
+  box-shadow: none;
+}
+
+.resolve-bento .rb-thread[data-real] + .rb-thread {
+  box-shadow: none;
+}
+
+.resolve-bento .rb-window--compact .rb-thread {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.resolve-bento .rb-thread-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.resolve-bento .rb-thread-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-thread-preview {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.resolve-bento .rb-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.resolve-bento .rb-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 36px;
+  height: 28px;
+  padding: 5px 4px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.08), 0 2px 4px rgba(28, 27, 25, 0.06);
+  opacity: 0;
+  transform: translate(46px, -54px) rotate(9deg) scale(1.5);
+  will-change: transform;
+  transition: transform 0.9s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s ease, box-shadow 0.9s ease;
+}
+
+.resolve-bento .rb-slot[data-on] .rb-draft {
+  opacity: 1;
+  transform: none;
+}
+
+.resolve-bento .rb-draft .ss-bar {
+  max-width: 100%;
+}
+
+.resolve-bento .rb-slot[data-on] .ss-states__item[data-on] {
+  transition-delay: 0.62s, 0.62s, 0.62s;
+}
+
+.resolve-bento .rb-slot[data-on] .ss-states__item:not([data-on]) {
+  transition-delay: 0.55s, 0.55s, 0.7s;
+}
+
+.resolve-bento .rb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.resolve-bento .rb-pill[data-tone='warning'] {
+  background: #fbf6ea;
+  color: #9a6700;
+}
+
+.resolve-bento .rb-pill[data-tone='success'] {
+  background: #eef7f1;
+  color: #1f7a4d;
+}
+
+/* ---- Person (stat) ---- */
+
+.resolve-bento .rb-tile--stat {
+  background: #1c1b19;
+  border-color: #1c1b19;
+}
+
+.resolve-bento .rb-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px var(--pad) 28px;
+}
+
+.resolve-bento .rb-stat-lead {
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+  color: #f6f5f2;
+}
+
+.resolve-bento .rb-stat-number {
+  display: block;
+  margin-top: auto;
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resolve-bento .rb-stat-unit {
+  font-size: 32px;
+  letter-spacing: -0.025em;
+}
+
+.resolve-bento .rb-stat-label {
+  max-width: 240px;
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 21px;
+  color: #d6d3cb;
+  text-wrap: pretty;
+}
+
+/* ---- Docs (object) ---- */
+
+.resolve-bento .rb-page {
+  position: absolute;
+  top: 18px;
+  left: 50px;
+  box-sizing: border-box;
+  width: 260px;
+  height: 196px;
+  padding: 18px 20px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.08), 0 22px 40px -14px rgba(28, 27, 25, 0.18), 0 6px 12px -6px rgba(28, 27, 25, 0.08);
+  transform: translateY(46px);
+  will-change: transform;
+  transition: transform 1s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.resolve-bento .rb-page[data-on] {
+  transform: none;
+}
+
+.resolve-bento .rb-page-kicker {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.resolve-bento .rb-page-title {
+  display: block;
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-page-body {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.resolve-bento .rb-page-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+/* ---- Review (component) ---- */
+
+.resolve-bento .rb-request {
+  position: absolute;
+  top: 16px;
+  left: var(--pad);
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--pad));
+  padding: 18px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 10px 26px -10px rgba(28, 27, 25, 0.16);
+}
+
+.resolve-bento .rb-request-who {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+}
+
+.resolve-bento .rb-request-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resolve-bento .rb-request-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-request-what {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.resolve-bento .rb-request-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.resolve-bento .rb-btn {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  border-radius: 12px;
+  background: #f3f2ee;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-btn--primary {
+  background: var(--accent);
+  color: #fff;
+  will-change: transform;
+  transition: background-color 0.2s ease;
+}
+
+.resolve-bento .rb-btn--primary[data-on] {
+  background: #1f7a4d;
+  animation: rb-press 0.36s ease-out;
+}
+
+.resolve-bento .rb-btn .ss-states__item {
+  gap: 6px;
+}
+
+/* ---- Sources (diagram) ---- */
+
+.resolve-bento .rb-nodes {
+  position: absolute;
+  top: 16px;
+  left: var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.resolve-bento .rb-node {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  width: 112px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 2px 6px -2px rgba(28, 27, 25, 0.08);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.resolve-bento .rb-node--end {
+  position: absolute;
+  top: 58px;
+  right: var(--pad);
+  width: auto;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: box-shadow 0.3s ease 0.9s;
+}
+
+.resolve-bento .rb-node--end[data-on] {
+  box-shadow: 0 0 0 1.5px var(--accent), 0 6px 16px -6px rgba(29, 78, 137, 0.35);
+}
+
+.resolve-bento .rb-line {
+  --ss-accent: var(--accent);
+}
+
+.resolve-bento .rb-line--1 path {
+  transition-delay: 0.09s;
+}
+
+@keyframes rb-press {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}

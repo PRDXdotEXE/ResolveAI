@@ -43,14 +43,14 @@ export function DocumentPreview({
       >
         <header className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
           <div>
-            <p className="text-[11px] font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+            <p className="text-xs font-semibold text-[var(--text-secondary)]">
               Document preview
             </p>
             <h2 id="document-preview-title" className="mt-1 text-base font-semibold">
               {title}
             </h2>
             {meta ? (
-              <p className="mt-1 font-mono text-[11px] text-[var(--text-secondary)]">
+              <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
                 {meta}
               </p>
             ) : null}

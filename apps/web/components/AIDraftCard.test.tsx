@@ -66,7 +66,9 @@ describe('AIDraftCard', () => {
     ).toBeVisible();
     expect(screen.getByRole('button', { name: '[1] Refund Policy' })).toBeVisible();
     expect(screen.queryByText(/cmy7h64zi00043ge0qvczu9gy/)).toBeNull();
-    expect(screen.getByText('Fast model, high retrieval confidence')).toBeVisible();
+    expect(
+      screen.getByText('Model: Faster model, strong match to the docs'),
+    ).toBeVisible();
   });
 
   it('asks the parent to edit in the composer', async () => {
@@ -145,7 +147,9 @@ describe('AIDraftCard', () => {
       />,
     );
 
-    expect(screen.getByText('Learned from 1 past reply')).toBeVisible();
+    expect(
+      screen.getByText('Style from 1 past reply an agent already approved'),
+    ).toBeVisible();
     expect(
       screen.getByText('Edited: Can I get a refund with my receipt?'),
     ).toBeVisible();

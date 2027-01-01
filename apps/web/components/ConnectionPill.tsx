@@ -7,7 +7,7 @@ export type ConnectionState =
 
 const labels: Record<ConnectionState, string> = {
   connecting: 'Connecting…',
-  live: 'Live',
+  live: 'Connected',
   reconnecting: 'Connecting…',
   offline: 'Offline',
   timed_out: 'Timed out',

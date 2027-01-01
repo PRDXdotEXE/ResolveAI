@@ -90,10 +90,8 @@ export function LearningReplaySection({
         <div>
           <h2 className="text-2xl font-semibold">Learning replay</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-            Replay held-out approved and edited replies twice: once with learning off
-            and the previous prompt, and once with leave-one-out learning. The primary
-            score is how much an agent would still have to edit to reach the human
-            reply.
+            Re-check old replies twice: once without learned examples, and once with
+            them. The score is how much an agent would still need to edit.
           </p>
         </div>
         {canRun ? (
@@ -177,7 +175,7 @@ export function LearningReplaySection({
           {runs.length > 1 ? (
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+                <thead className="text-xs text-[var(--muted)]">
                   <tr>
                     <th className="px-2 py-2 font-medium">When</th>
                     <th className="px-2 py-2 font-medium">Cases</th>
@@ -209,7 +207,7 @@ export function LearningReplaySection({
 
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+              <thead className="text-xs text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2 font-medium">Question</th>
                   <th className="px-2 py-2 font-medium">Baseline change</th>
@@ -278,7 +276,7 @@ function ReplayCaseRows({
                 after={result.humanReply}
               />
               <div>
-                <p className="text-xs font-semibold tracking-wide text-[var(--muted)] uppercase">
+                <p className="text-xs font-semibold text-[var(--muted)]">
                   Human reply
                 </p>
                 <p className="mt-1 whitespace-pre-wrap leading-6">{result.humanReply}</p>
@@ -312,7 +310,7 @@ function DiffBlock({
 }) {
   return (
     <div>
-      <p className="text-xs font-semibold tracking-wide text-[var(--muted)] uppercase">
+      <p className="text-xs font-semibold text-[var(--muted)]">
         {label}
       </p>
       <div className="mt-1">
@@ -325,7 +323,7 @@ function DiffBlock({
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
     <article className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-sm">
-      <p className="text-xs font-medium tracking-wide text-[var(--muted)] uppercase">
+      <p className="text-xs font-medium text-[var(--muted)]">
         {label}
       </p>
       <p className="mt-2 text-lg font-semibold">{value}</p>

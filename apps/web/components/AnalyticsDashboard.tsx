@@ -70,8 +70,8 @@ export function AnalyticsDashboard({ token }: { token: string }) {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-          Figures come from conversations and evaluation runs already stored by the API.
-          Empty charts mean that data has not been recorded yet.
+          Conversation volume and evaluation quality over time. Empty charts mean that
+          data has not been recorded yet.
         </p>
       </header>
       {error ? (

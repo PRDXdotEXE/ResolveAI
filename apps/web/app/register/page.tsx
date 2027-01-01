@@ -31,7 +31,7 @@ export default function RegisterPage() {
       <AuthPanel
         initialTab="register"
         title="Create your ResolveAI account"
-        subtitle="Register with email, or step into the demo workspace as Casey Customer or Alex Agent."
+        subtitle="Create an account, or try the demo as the agent or the customer."
       />
     </AuthLayout>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   RejectReasonPresetSchema,
@@ -58,21 +58,19 @@ export function AIDraftCard({
     : '';
 
   return (
-    <div
-      className={`shrink-0 overflow-y-auto border-t border-[var(--border)] bg-[var(--surface-tertiary)] px-3 py-3 ${
-        pickingRejectReason
-          ? 'max-h-[min(32rem,68%)]'
-          : 'max-h-[min(24rem,48%)]'
-      }`}
-    >
+    <div className="flex max-h-[min(34rem,62%)] shrink-0 flex-col border-t border-[var(--border)] bg-white">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onGenerate}
           disabled={generating}
-          className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[var(--primary-fill)] px-3 text-xs font-semibold text-white hover:bg-[var(--primary-hover)] disabled:opacity-60"
+          className={`inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-sm font-semibold disabled:opacity-60 ${
+            draft
+              ? 'border border-[var(--border)] bg-white text-[var(--text)] hover:bg-[var(--surface-secondary)]'
+              : 'bg-[var(--primary-fill)] text-white hover:bg-[var(--primary-hover)]'
+          }`}
         >
-          <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
           {generating
             ? 'Generating draft…'
             : unavailable
@@ -100,26 +98,24 @@ export function AIDraftCard({
           customer until you write and send a reply.
         </p>
       ) : !draft ? (
-        <p className="text-sm text-[var(--text-secondary)]">
-          Generate a draft to review citations, confidence, and a suggested reply.
-          Nothing is sent until you approve it.
+        <p className="text-sm leading-6 text-[var(--text-secondary)]">
+          Generate a suggested reply. You can check the sources, then approve, edit, or
+          reject it. Nothing is sent until you approve.
         </p>
       ) : (
-        <article className="rounded-xl border border-[var(--ai-border)] bg-[var(--primary-subtle)] p-3">
+        <article className="rounded-lg border border-[var(--border)] bg-[var(--primary-subtle)] p-4">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Sparkles
-              className="h-4 w-4 text-[var(--primary)]"
-              strokeWidth={2}
-              aria-hidden
-            />
             <p className="text-sm font-semibold text-[var(--text)]">
-              AI Draft
+              Suggested reply
               {percent !== null ? ` · ${percent}% confidence` : ''}
-              {` · ${draft.citations.length} citation${draft.citations.length === 1 ? '' : 's'}`}
             </p>
             <GroundingBadge draft={draft} />
             {draft.route ? <RouteChip route={draft.route} /> : null}
           </div>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
+            Confidence is how sure the model is. Sources are the documents this reply
+            used.
+          </p>
           {percent !== null ? (
             <div
               className="mt-2 h-1.5 overflow-hidden rounded-full bg-white"
@@ -139,8 +135,9 @@ export function AIDraftCard({
           {draft.learnedFrom && draft.learnedFrom.length > 0 ? (
             <div className="mt-3 rounded-lg border border-[var(--ai-border)] bg-white p-2.5">
               <p className="text-xs font-semibold text-[var(--text)]">
-                Learned from {draft.learnedFrom.length} past{' '}
-                {draft.learnedFrom.length === 1 ? 'reply' : 'replies'}
+                Style from {draft.learnedFrom.length} past{' '}
+                {draft.learnedFrom.length === 1 ? 'reply' : 'replies'} an agent already
+                approved
               </p>
               <ul className="mt-1.5 space-y-1">
                 {draft.learnedFrom.map((example) => (
@@ -175,11 +172,13 @@ export function AIDraftCard({
 
           <div className="mt-3">
             <p className="text-xs font-medium text-[var(--text-secondary)]">
-              {draft.citations.length} cited KB sources
+              {draft.citations.length}{' '}
+              {draft.citations.length === 1 ? 'source' : 'sources'} from your
+              knowledge base
             </p>
             {draft.citations.length === 0 ? (
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                No citations on this draft.
+                No sources on this draft.
               </p>
             ) : (
               <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -207,15 +206,20 @@ export function AIDraftCard({
           <p className="mt-3 rounded-lg border border-[var(--ai-border)] bg-white p-3 text-sm leading-6 whitespace-pre-wrap text-[var(--text)]">
             {displayText}
           </p>
+        </article>
+      )}
+      </div>
 
-          <div className="sticky bottom-0 z-10 mt-3 grid gap-2 bg-[var(--primary-subtle)] pt-2 sm:grid-cols-3">
+      {draft ? (
+        <div className="border-t border-[var(--border)] bg-white px-4 py-3">
+          <div className="grid gap-2">
             <button
               type="button"
               onClick={onApprove}
               disabled={!reviewable || busy}
               className="h-10 rounded-md bg-[var(--primary-fill)] px-3 text-sm font-semibold text-white hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {acting ? 'Sending…' : 'Approve'}
+              {acting ? 'Sending…' : 'Approve and send'}
             </button>
             <button
               type="button"
@@ -267,8 +271,8 @@ export function AIDraftCard({
               </button>
             </div>
           ) : null}
-        </article>
-      )}
+        </div>
+      ) : null}
 
       <DocumentPreview
         open={localCitation !== null}
@@ -281,37 +285,48 @@ export function AIDraftCard({
   );
 }
 
+function plainRouteSummary(summary: string): string {
+  return summary
+    .replace(/Fast model/gi, 'Faster model')
+    .replace(/Strong model/gi, 'Stronger model')
+    .replace(/high retrieval confidence/gi, 'strong match to the docs')
+    .replace(/low retrieval confidence/gi, 'weak match to the docs');
+}
+
 export function RouteChip({
   route,
 }: {
   route: NonNullable<AiDraft['route']>;
 }) {
   return (
-    <span className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)] ring-1 ring-[var(--ai-border)]">
-      {route.summary}
+    <span
+      className="inline-flex max-w-full items-center rounded-full bg-white px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] ring-1 ring-[var(--ai-border)]"
+      title="Which model wrote this draft, and why"
+    >
+      Model: {plainRouteSummary(route.summary)}
     </span>
   );
 }
 
 export function GroundingBadge({
   draft,
-  groundedLabel = 'Grounded',
+  groundedLabel = 'Based on your docs',
 }: {
   draft: AiDraft;
   groundedLabel?: string;
 }) {
   if (isDraftGrounded(draft)) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#047857] ring-1 ring-[#A7F3D0]">
+      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 text-xs font-semibold text-[#1f7a4d] ring-1 ring-[#b7dcc6]">
         <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden />
         {groundedLabel}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C] ring-1 ring-[#FECACA]">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-semibold text-[#b42318] ring-1 ring-[#f0c2be]">
       <span className="h-1.5 w-1.5 rounded-full bg-[var(--danger)]" aria-hidden />
-      Insufficient Knowledge
+      Not enough in the docs
     </span>
   );
 }

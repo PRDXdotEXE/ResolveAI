@@ -159,12 +159,11 @@ export function EvalDashboard({ token }: { token: string }) {
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="text-3xl font-semibold">Evals</h1>
+            <h1 className="text-3xl font-semibold">Evaluations</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">
-              Run the golden support questions through retrieval and drafting, then
-              compare retrieval, citations, key-point coverage, and refusals. Rate-limit
-              and infrastructure errors are listed separately and are not counted as
-              quality failures.
+              Score saved support questions to see whether drafts find the right
+              documents, cite them, and refuse when they should. Errors are listed
+              separately and do not count as quality failures.
             </p>
           </div>
           <form
@@ -228,7 +227,7 @@ export function EvalDashboard({ token }: { token: string }) {
             key={card.label}
             className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 shadow-sm"
           >
-            <p className="text-xs font-medium tracking-wide text-[var(--muted)] uppercase">
+            <p className="text-xs font-medium text-[var(--muted)]">
               {card.label}
             </p>
             <p className="mt-2 text-2xl font-semibold">{card.value}</p>
@@ -247,7 +246,7 @@ export function EvalDashboard({ token }: { token: string }) {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+              <thead className="text-xs text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2 font-medium">When</th>
                   <th className="px-2 py-2 font-medium">Prompt</th>
@@ -301,7 +300,7 @@ export function EvalDashboard({ token }: { token: string }) {
               {` · estimated cost ${formatUsd(selectedRun.estimatedCostUsd)}`}
             </p>
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+              <thead className="text-xs text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2 font-medium">Tier</th>
                   <th className="px-2 py-2 font-medium">Passed</th>
@@ -342,7 +341,7 @@ export function EvalDashboard({ token }: { token: string }) {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+              <thead className="text-xs text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2 font-medium">Category</th>
                   <th className="px-2 py-2 font-medium">Passed</th>
@@ -386,7 +385,7 @@ export function EvalDashboard({ token }: { token: string }) {
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="min-w-full text-left text-sm">
-              <thead className="text-xs tracking-wide text-[var(--muted)] uppercase">
+              <thead className="text-xs text-[var(--muted)]">
                 <tr>
                   <th className="px-2 py-2 font-medium">Case</th>
                   <th className="px-2 py-2 font-medium">Expected</th>
@@ -430,16 +429,18 @@ export function EvalDashboard({ token }: { token: string }) {
             className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
           />
           <select
+            aria-label="Expected behavior"
             value={expectedBehavior}
             onChange={(event) =>
               setExpectedBehavior(event.target.value as EvalExpectedBehavior)
             }
             className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
           >
-            <option value="ANSWER">ANSWER</option>
-            <option value="REFUSE">REFUSE</option>
+            <option value="ANSWER">Expect an answer</option>
+            <option value="REFUSE">Expect a refusal</option>
           </select>
           <select
+            aria-label="Case category"
             value={category}
             onChange={(event) => setCategory(event.target.value as EvalCaseCategory)}
             className="rounded-xl border border-[var(--line)] bg-white px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
@@ -612,7 +613,7 @@ function CaseResultRows({
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs font-semibold tracking-wide text-[var(--muted)] uppercase">
+      <p className="text-xs font-semibold text-[var(--muted)]">
         {label}
       </p>
       <p className="mt-1 whitespace-pre-wrap leading-6">{value}</p>

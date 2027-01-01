@@ -63,8 +63,8 @@ function SettingsWorkspace({ token }: { token: string }) {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
-          Profile, live API health, and the model names recorded on evaluation runs.
-          ResolveAI does not expose a separate team or model-config endpoint.
+          Your account, whether the API is up, and the models named on the latest
+          evaluation.
         </p>
       </header>
 
@@ -92,13 +92,15 @@ function SettingsWorkspace({ token }: { token: string }) {
       >
         <h2 className="text-base font-semibold">Team</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-          The API authenticates one user at a time and does not list teammates. The only
-          member this screen can show is the person signed in now.
+          This demo shows the person signed in now. A teammate list is not available
+          here.
         </p>
         <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-tertiary)] px-4 py-3">
           <p className="text-sm font-semibold">{user.name}</p>
           <p className="text-sm text-[var(--text-secondary)]">{user.email}</p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">{user.role}</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            {user.role === 'CUSTOMER' ? 'Customer' : user.role === 'ADMIN' ? 'Admin' : 'Agent'}
+          </p>
         </div>
       </section>
 
@@ -107,9 +109,8 @@ function SettingsWorkspace({ token }: { token: string }) {
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-sm)]">
         <h2 className="text-base font-semibold">Model status</h2>
         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
-          `/health` is a public liveness check and returns status ok. Chat and embedding
-          model names are stored on evaluation runs, so they appear here only after a run
-          exists.
+          Chat and search model names appear after an evaluation run. Until then, this
+          section stays empty.
         </p>
         {runState === 'loading' ? (
           <p className="mt-3 text-sm text-[var(--text-secondary)]">
@@ -149,8 +150,8 @@ function SettingsWorkspace({ token }: { token: string }) {
             value="Agents and admins. Customers can message, not approve."
           />
           <Fact
-            label="What this screen will not invent"
-            value="No fake seats, billing plan, or model switch. Those are not in the API."
+            label="Not on this screen"
+            value="Seats, billing, and model switching are not part of this demo."
           />
         </dl>
       </section>
@@ -169,7 +170,7 @@ function Fact({
 }) {
   return (
     <div>
-      <dt className="text-[11px] font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
+      <dt className="text-xs font-semibold text-[var(--text-secondary)]">
         {label}
       </dt>
       <dd className={`mt-1 break-all ${mono ? 'font-mono text-xs' : ''}`}>{value}</dd>

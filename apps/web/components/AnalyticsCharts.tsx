@@ -19,7 +19,7 @@ import {
 import type { EvalPoint, StatusSlice } from '@/lib/analytics-view';
 
 const tooltipStyle = {
-  border: '1px solid #E2E8F0',
+  border: '1px solid #e3e1da',
   borderRadius: 8,
   fontSize: 12,
 };
@@ -42,8 +42,8 @@ export function AnalyticsCharts({
         title="Conversation status"
         hint={
           statusComplete
-            ? 'Counted from the conversations API.'
-            : 'Counted from the first pages of the conversations API. Later pages were not loaded.'
+            ? 'Open and resolved conversations in this workspace.'
+            : 'Counted from the conversations loaded so far. Later pages were not loaded.'
         }
       >
         {statusTotal === 0 ? (
@@ -58,8 +58,8 @@ export function AnalyticsCharts({
                 innerRadius={58}
                 outerRadius={88}
               >
-                <Cell fill="#6366F1" />
-                <Cell fill="#10B981" />
+                <Cell fill="#1d4e89" />
+                <Cell fill="#1f7a4d" />
               </Pie>
               <Tooltip contentStyle={tooltipStyle} />
               <Legend />
@@ -77,21 +77,21 @@ export function AnalyticsCharts({
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={completed}>
-              <CartesianGrid stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748B' }} />
+              <CartesianGrid stroke="#e3e1da" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#4f4c46' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#4f4c46' }} />
               <Tooltip contentStyle={tooltipStyle} />
               <Legend />
               <Bar
                 dataKey="passed"
                 name="Passed"
-                fill="#10B981"
+                fill="#1f7a4d"
                 radius={[4, 4, 0, 0]}
               />
               <Bar
                 dataKey="failed"
                 name="Failed"
-                fill="#EF4444"
+                fill="#b42318"
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>
@@ -105,16 +105,21 @@ export function AnalyticsCharts({
       >
         {completed.length === 0 ? (
           <EmptyChart>
-            Run evaluations to plot quality. No trend is estimated.
+            <>
+              Run evaluations to plot quality.{' '}
+              <a href="/evals" className="font-semibold text-[var(--primary)]">
+                Open Evaluations
+              </a>
+            </>
           </EmptyChart>
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={completed}>
-              <CartesianGrid stroke="#E2E8F0" vertical={false} />
-              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
+              <CartesianGrid stroke="#e3e1da" vertical={false} />
+              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#4f4c46' }} />
               <YAxis
                 domain={[0, 1]}
-                tick={{ fontSize: 12, fill: '#64748B' }}
+                tick={{ fontSize: 12, fill: '#4f4c46' }}
                 tickFormatter={(value: number) => `${Math.round(value * 100)}%`}
               />
               <Tooltip
@@ -128,7 +133,7 @@ export function AnalyticsCharts({
                 type="monotone"
                 dataKey="passRate"
                 name="Pass rate"
-                stroke="#6366F1"
+                stroke="#1d4e89"
                 strokeWidth={2}
                 dot
               />
@@ -136,7 +141,7 @@ export function AnalyticsCharts({
                 type="monotone"
                 dataKey="groundedness"
                 name="Groundedness"
-                stroke="#8B5CF6"
+                stroke="#4f4c46"
                 strokeWidth={2}
                 dot
               />
@@ -144,7 +149,7 @@ export function AnalyticsCharts({
                 type="monotone"
                 dataKey="relevance"
                 name="Relevance"
-                stroke="#06B6D4"
+                stroke="#163a66"
                 strokeWidth={2}
                 dot
               />
@@ -163,35 +168,35 @@ export function AnalyticsCharts({
           <div className="grid gap-4">
             <ResponsiveContainer width="100%" height={180}>
               <BarChart data={completed}>
-                <CartesianGrid stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
+                <CartesianGrid stroke="#e3e1da" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#4f4c46' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#4f4c46' }} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Legend />
                 <Bar
                   dataKey="avgLatencyMs"
                   name="Avg ms"
-                  fill="#6366F1"
+                  fill="#1d4e89"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="p95LatencyMs"
                   name="P95 ms"
-                  fill="#8B5CF6"
+                  fill="#4f4c46"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
             </ResponsiveContainer>
             <ResponsiveContainer width="100%" height={160}>
               <BarChart data={completed}>
-                <CartesianGrid stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 12, fill: '#64748B' }} />
+                <CartesianGrid stroke="#e3e1da" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#4f4c46' }} />
+                <YAxis tick={{ fontSize: 12, fill: '#4f4c46' }} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Bar
                   dataKey="estimatedCostUsd"
                   name="Estimated USD"
-                  fill="#06B6D4"
+                  fill="#163a66"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -221,7 +226,7 @@ function ChartCard({
   );
 }
 
-function EmptyChart({ children }: { children: string }) {
+function EmptyChart({ children }: { children: ReactNode }) {
   return (
     <div className="grid h-[220px] place-items-center rounded-xl bg-[var(--surface-tertiary)] px-6 text-center text-sm text-[var(--text-secondary)]">
       {children}

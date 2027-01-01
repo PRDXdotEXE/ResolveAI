@@ -86,7 +86,7 @@ export function Connector({ from, to, route = 'h', show, radius = 8, dots, arrow
     }
   }, [d, dashed, show])
   const pts = tip === to ? corners(from, to, route) : [...corners(from, tip, route), to]
-  const q = pts[pts.length - 1]
+  const q = pts[pts.length - 1]!
   // A straight horizontal/vertical elbow can end with a zero-length leg.
   // Its arrow follows the last real segment, rather than collapsing to a dot.
   const p = pts.slice(0, -1).reverse().find(p => Math.hypot(q.x - p.x, q.y - p.y) > .001) ?? q
@@ -144,16 +144,16 @@ function corners(a: Point, b: Point, route: Route): Point[] {
 }
 
 function along(pts: Point[], f: number): Point {
-  const segs = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i].x, p.y - pts[i].y))
+  const segs = pts.slice(1).map((p, i) => Math.hypot(p.x - pts[i]!.x, p.y - pts[i]!.y))
   let left = segs.reduce((n, s) => n + s, 0) * Math.max(0, Math.min(1, f))
   for (let i = 0; i < segs.length; i++) {
-    if (left <= segs[i] || i === segs.length - 1) {
-      const t = segs[i] ? Math.min(1, left / segs[i]) : 0
-      return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t }
+    if (left <= segs[i]! || i === segs.length - 1) {
+      const t = segs[i] ? Math.min(1, left / segs[i]!) : 0
+      return { x: pts[i]!.x + (pts[i + 1]!.x - pts[i]!.x) * t, y: pts[i]!.y + (pts[i + 1]!.y - pts[i]!.y) * t }
     }
-    left -= segs[i]
+    left -= segs[i]!
   }
-  return pts[0]
+  return pts[0]!
 }
 
 function elbow(a: Point, b: Point, route: Route, r: number) {

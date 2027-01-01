@@ -84,7 +84,7 @@ describe('LearningDashboard', () => {
   it('hides the active toggle for agents and shows it for admins', async () => {
     const { rerender } = render(<LearningDashboard token="token" role="AGENT" />);
     await waitFor(() => {
-      expect(screen.getByText('WRONG_FACT')).toBeVisible();
+      expect(screen.getAllByText('Wrong fact').length).toBeGreaterThan(0);
     });
     expect(screen.queryByRole('switch')).toBeNull();
 

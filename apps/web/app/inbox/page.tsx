@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, Filter, PanelRight, Search } from 'lucide-react';
+import { ChevronLeft, PanelRight, Search } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type {
@@ -711,8 +711,9 @@ function AgentInboxPage() {
       >
         <div className="border-b border-[var(--border)] px-4 py-3">
           <h1 className="text-lg font-semibold">Inbox</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Manage customer conversations
+          <p className="text-sm text-[var(--text-secondary)]">
+            Open a conversation. If the customer wrote last, generate a draft and
+            approve it before it is sent.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <label className="relative min-w-0 flex-1">
@@ -729,24 +730,6 @@ function AgentInboxPage() {
                 className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-tertiary)] pr-3 pl-9 text-sm outline-none focus:border-[var(--primary)] focus:bg-white"
               />
             </label>
-            <button
-              type="button"
-              className="grid h-10 w-10 place-items-center rounded-lg border border-[var(--border)] text-[var(--text-secondary)]"
-              aria-label="Filter conversations"
-              onClick={() => {
-                const next =
-                  filter === 'OPEN'
-                    ? 'RESOLVED'
-                    : filter === 'RESOLVED'
-                      ? 'ALL'
-                      : 'OPEN';
-                setFilter(next);
-                setSelectedId(null);
-                void loadConversations(undefined, next);
-              }}
-            >
-              <Filter className="h-4 w-4" strokeWidth={2} />
-            </button>
           </div>
           <div className="mt-2 flex gap-1" aria-label="Conversation status">
             {filters.map((item) => (
@@ -807,7 +790,7 @@ function AgentInboxPage() {
                       <span className="truncate text-sm font-semibold">
                         {conversation.subject}
                       </span>
-                      <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
+                      <span className="shrink-0 text-xs text-[var(--text-secondary)]">
                         {formatRelativeTime(conversation.updatedAt)}
                       </span>
                     </span>
@@ -819,7 +802,7 @@ function AgentInboxPage() {
                     <span className="mt-1.5 flex items-center justify-between gap-2">
                       <ConversationStatusBadge status={conversation.status} />
                       {preview && preview.unread > 0 ? (
-                        <span className="rounded-full bg-[var(--primary-fill)] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="rounded-full bg-[var(--primary-fill)] px-1.5 py-0.5 text-xs font-semibold text-white">
                           {preview.unread} unread
                         </span>
                       ) : null}
@@ -924,6 +907,11 @@ function AgentInboxPage() {
               >
                 {draftError}
               </p>
+            ) : selected ? (
+              <p className="border-t border-[var(--border)] px-4 py-3 text-sm leading-6 text-[var(--text-secondary)]">
+                The last message is already a team reply. Generate a draft after the
+                customer writes again. You can still send a manual reply.
+              </p>
             ) : null}
             <Composer
               value={composer}
@@ -946,7 +934,7 @@ function AgentInboxPage() {
           </>
         ) : (
           <div className="flex flex-1 items-center justify-center px-6 text-sm text-[var(--text-secondary)]">
-            Select a conversation from the queue.
+            Select a conversation to read it and review a draft.
           </div>
         )}
       </section>

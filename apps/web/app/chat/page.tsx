@@ -517,18 +517,20 @@ function CustomerChatWorkspace() {
             showList ? 'flex' : 'hidden md:flex'
           }`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-            <div>
-              <h1 className="whitespace-nowrap font-semibold">Your conversations</h1>
-              <p className="text-xs text-[var(--text-secondary)]">Customer chat</p>
+          <div className="border-b border-[var(--border)] px-4 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <h1 className="font-semibold">Your conversations</h1>
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="h-10 shrink-0 rounded-md bg-[var(--primary-fill)] px-3 text-xs font-semibold text-white"
+              >
+                + New Conversation
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="h-10 rounded-md bg-[var(--primary-fill)] px-3 text-xs font-semibold text-white"
-            >
-              + New Conversation
-            </button>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Write a message. A person reviews every reply.
+            </p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loadingList && conversations.length === 0 ? (
@@ -573,7 +575,7 @@ function CustomerChatWorkspace() {
                           ? previewText(preview.latest.body)
                           : 'Open to load the latest message'}
                       </span>
-                      <span className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                      <span className="mt-1 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                         <span>{formatRelativeTime(conversation.updatedAt)}</span>
                         {preview && preview.unread > 0 ? (
                           <span className="rounded-full bg-[var(--primary-fill)] px-1.5 py-0.5 font-semibold text-white">
