@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { HealthBadge } from '@/components/HealthCard';
 import { Logo } from '@/components/Logo';
-import { ResolveBento } from '@/components/stageshow/ResolveBento';
+import { ResolveWalkthrough } from '@/components/stageshow/ResolveWalkthrough';
 import { useAuth } from '@/components/AuthProvider';
 
 const steps = [
@@ -88,7 +88,7 @@ export default function HomePage() {
         </section>
 
         <section className="mx-auto max-w-6xl px-5 pb-16">
-          <ResolveBento />
+          <ResolveWalkthrough />
         </section>
 
         <section id="how-it-works" className="border-y border-[var(--border)] bg-white">

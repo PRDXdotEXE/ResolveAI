@@ -223,7 +223,7 @@ The signature review surface. It shows generate or retry, confidence, whether th
 
 ### Don't:
 - **Don't** use gradient text, spotlight glows, or tracked uppercase kickers above headings.
-- **Do** keep the landing product preview: a Stageshow bento with one inbox window as the hero, a stat, a document, an approve control, and a sources diagram.
+- **Do** keep the landing product preview: an interactive Stageshow walkthrough of the agent inbox, with the visitor driving generate, cite, edit, and approve.
 - **Don't** rely on color alone for source quality, errors, or unread state.
 - **Don't** hide Generate AI Draft, Retry, or manual reply behind hover.
 - **Don't** introduce a second accent for primary actions.
