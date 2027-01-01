@@ -222,7 +222,8 @@ The signature review surface. It shows generate or retry, confidence, whether th
 - **Do** explain citations, model choice, learning, and evaluations in a few words on the screen that uses them.
 
 ### Don't:
-- **Don't** use gradient text, spotlight glows, decorative illustration, or tracked uppercase kickers above headings.
+- **Don't** use gradient text, spotlight glows, or tracked uppercase kickers above headings.
+- **Do** keep the landing product preview: a Stageshow bento with one inbox window as the hero, a stat, a document, an approve control, and a sources diagram.
 - **Don't** rely on color alone for source quality, errors, or unread state.
 - **Don't** hide Generate AI Draft, Retry, or manual reply behind hover.
 - **Don't** introduce a second accent for primary actions.

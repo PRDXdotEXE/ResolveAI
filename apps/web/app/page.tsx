@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { HealthBadge } from '@/components/HealthCard';
 import { Logo } from '@/components/Logo';
+import { ResolveBento } from '@/components/stageshow/ResolveBento';
 import { useAuth } from '@/components/AuthProvider';
 
 const steps = [
@@ -61,7 +62,7 @@ export default function HomePage() {
       </header>
 
       <main>
-        <section className="mx-auto max-w-5xl px-5 py-16 sm:py-24">
+        <section className="mx-auto max-w-6xl px-5 py-16 sm:py-20">
           <h1 className="max-w-2xl text-4xl leading-[1.1] font-semibold tracking-tight sm:text-5xl">
             AI drafts the reply. A person sends it.
           </h1>
@@ -84,6 +85,10 @@ export default function HomePage() {
               See how it works
             </a>
           </div>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 pb-16">
+          <ResolveBento />
         </section>
 
         <section id="how-it-works" className="border-y border-[var(--border)] bg-white">

@@ -25,6 +25,8 @@ test('landing page shows live API health and primary navigation', async ({ page 
     )
     .toBe('rgb(246, 245, 242)');
   await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
+  await expect(page.getByLabel('Product preview')).toBeVisible();
+  await expect(page.getByText('Review before send.')).toBeVisible();
   await expect(page.getByText('API live').first()).toBeVisible();
 
   await page.getByRole('link', { name: 'Try the demo' }).first().click();
