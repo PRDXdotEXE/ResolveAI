@@ -107,7 +107,7 @@ h3 {
   text-wrap: balance;
 }
 
-p {
+p:not(:where(.ss-stage *)) {
   text-wrap: pretty;
 }
 
